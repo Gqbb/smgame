@@ -190,7 +190,6 @@
     .btn-green { border-color: var(--green); color: var(--green); }
     .btn-sm { padding: 6px 8px; font-size: 8px; }
 
-    /* Custom Picker Trigger Button */
     .custom-picker-trigger {
       background: var(--bg-deep);
       border: 1px solid var(--border-dim);
@@ -294,7 +293,7 @@
       border: 2px solid var(--cyan);
       box-shadow: 0 0 25px var(--cyan-glow);
       width: 100%;
-      max-width: 440px;
+      max-width: 480px;
       max-height: 90vh;
       overflow-y: auto;
       padding: 20px;
@@ -309,7 +308,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 220px;
+      max-height: 320px;
       overflow-y: auto;
       margin-bottom: 16px;
       border: 1px solid var(--border-dim);
@@ -388,15 +387,22 @@
             <span id="lbl-add-spesa">+ AGGIUNGI ALLA LISTA SPESA</span>
           </div>
           <div class="input-row">
-            <input type="text" id="spesa-item-name-input" placeholder="Nome articolo (es. Latte, Mele...)" style="flex:2;" />
-            <input type="text" id="spesa-qty-input" placeholder="Q.tà (es. 2, 500g)" style="flex:1;" />
-            <button class="btn btn-green" id="add-to-spesa-btn" onclick="addCustomArticleToSpesa()">AGGIUNGI</button>
+            <input type="text" id="spesa-item-name-input" placeholder="Nome articolo" style="flex:2;" />
+            <input type="text" id="spesa-qty-input" placeholder="Quantità" style="flex:1;" />
+            <select id="spesa-unit-select" style="width: 85px;">
+              <option value="pz">pz</option>
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+              <option value="L">L</option>
+              <option value="ml">ml</option>
+              <option value="conf">conf</option>
+              <option value="bott">bott</option>
+              <option value="lattina">lattina</option>
+            </select>
           </div>
-          <div style="font-size:10px; color:var(--text-muted); margin-top:4px;" id="lbl-spesa-hint">
-            Scrivi qualsiasi articolo al volo. Se esiste nel catalogo, puoi anche pescarlo.
-          </div>
-          <div style="margin-top:8px;">
-            <button class="btn btn-sm" onclick="openArticlePickerModal()" id="btn-pick-catalog" style="width:100%;">+ SCEGLI DAL CATALOGO</button>
+          <div class="input-row" style="margin-bottom:0;">
+            <button class="btn btn-green" id="add-to-spesa-btn" onclick="addCustomArticleToSpesa()" style="flex:1;">AGGIUNGI</button>
+            <button class="btn" id="btn-pick-catalog" onclick="openCatalogPickerModal()" style="flex:1;">+ SCEGLI DAL CATALOGO</button>
           </div>
         </div>
 
@@ -416,7 +422,7 @@
             <span id="lbl-add-cat">+ NUOVO ARTICOLO (CATALOGO)</span>
           </div>
           <div class="input-row" style="margin-bottom:0;">
-            <input type="text" id="new-catalog-name" placeholder="Nome articolo (es. Peperoni, Latte...)" />
+            <input type="text" id="new-catalog-name" placeholder="Nome articolo" />
             <button class="btn btn-pink" onclick="createCatalogArticle()" id="btn-create-art">CREA</button>
           </div>
           <div style="font-size:10px; color:var(--text-muted); margin-top:6px;" id="lbl-cat-hint">
@@ -440,10 +446,10 @@
           <span id="lbl-new-market">+ NUOVO SUPERMERCATO</span>
         </div>
         <div class="input-row" style="margin-bottom:6px;">
-          <input type="text" id="market-name-input" placeholder="Nome (es. Visotto, Conad...)" />
+          <input type="text" id="market-name-input" placeholder="Nome" />
         </div>
         <div class="input-row" style="margin-bottom:0;">
-          <input type="text" id="market-city-input" placeholder="Città / Luogo (es. Motta di Livenza...)" />
+          <input type="text" id="market-city-input" placeholder="Città / Luogo" />
           <button class="btn btn-pink" id="add-market-btn" onclick="createNewMarket()">CREA</button>
         </div>
       </div>
@@ -492,6 +498,21 @@
       <div class="modal-title pixel-font" id="picker-modal-title">SELEZIONA</div>
       <div class="modal-checklist" id="picker-modal-list" style="max-height:280px;"></div>
       <button class="btn btn-pink" style="width:100%;" onclick="closePickerModal()" id="picker-btn-close">CHIUDI</button>
+    </div>
+  </div>
+
+  <!-- CATALOG SEARCH & QTY MODAL -->
+  <div class="modal-overlay" id="catalog-picker-modal">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-title pixel-font" id="cat-picker-title">SCEGLI DAL CATALOGO</div>
+      <div style="margin-bottom: 12px;">
+        <input type="text" id="catalog-search-input" placeholder="Cerca articolo..." oninput="renderCatalogPickerList()" />
+      </div>
+      <div class="modal-checklist" id="catalog-picker-list" style="max-height:300px;"></div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-pink" style="flex:1;" onclick="closeCatalogPickerModal()">ANNULLA</button>
+        <button class="btn btn-green" style="flex:1;" onclick="confirmCatalogPickerSelection()">AGGIUNGI ALLA SPESA</button>
+      </div>
     </div>
   </div>
 
@@ -544,21 +565,20 @@
         subSpesa: "SPESA",
         subCatalog: "CATALOGO",
         addSpesa: "+ AGGIUNGI ALLA LISTA SPESA",
-        spesaPlaceholder: "Nome articolo (es. Latte, Mele...)",
-        qtyPlaceholder: "Q.tà (es. 2, 500g)",
+        spesaPlaceholder: "Nome articolo",
+        qtyPlaceholder: "Quantità",
         btnAdd: "AGGIUNGI",
-        spesaHint: "Scrivi qualsiasi articolo al volo. Se esiste nel catalogo, puoi anche pescarlo.",
         btnPickCatalog: "+ SCEGLI DAL CATALOGO",
         cartItems: "TUTTI GLI ARTICOLI DA COMPRARE",
         clearChecked: "PULISCI SPUNTATI",
         addCat: "+ NUOVO ARTICOLO (CATALOGO)",
-        catPlaceholder: "Nome articolo (es. Peperoni, Latte...)",
+        catPlaceholder: "Nome articolo",
         btnCreate: "CREA",
         catHint: "Clicca su un articolo nella lista sotto per assegnare le posizioni in ogni supermercato.",
         allArts: "TUTTI GLI ARTICOLI IN CATALOGO",
         newMarket: "+ NUOVO SUPERMERCATO",
-        marketNamePlaceholder: "Nome (es. Visotto, Conad...)",
-        marketCityPlaceholder: "Città / Luogo (es. Motta di Livenza...)",
+        marketNamePlaceholder: "Nome",
+        marketCityPlaceholder: "Città / Luogo",
         manageMarkets: "GESTISCI SUPERMERCATI E REPARTI",
         modalCancel: "ANNULLA",
         modalSave: "SALVA LINK",
@@ -585,7 +605,9 @@
         selectMarketPrompt: "SELEZIONA SUPERMERCATO",
         selectArticlePrompt: "SELEZIONA DAL CATALOGO",
         noMarketsAvailable: "Nessun supermercato disponibile",
-        noArticlesAvailable: "Nessun articolo nel catalogo"
+        noArticlesAvailable: "Nessun articolo nel catalogo",
+        catPickerTitle: "SCEGLI DAL CATALOGO",
+        searchArticlePlaceholder: "Cerca articolo..."
       },
       en: {
         subtitle: "Multi-Market Graph Navigator",
@@ -599,21 +621,20 @@
         subSpesa: "SHOPPING",
         subCatalog: "CATALOG",
         addSpesa: "+ ADD TO SHOPPING LIST",
-        spesaPlaceholder: "Item name (e.g. Milk, Apples...)",
-        qtyPlaceholder: "Qty (e.g. 2, 500g)",
+        spesaPlaceholder: "Item name",
+        qtyPlaceholder: "Quantity",
         btnAdd: "ADD",
-        spesaHint: "Type any item on the fly or pick from catalog.",
         btnPickCatalog: "+ PICK FROM CATALOG",
         cartItems: "ALL ITEMS TO BUY",
         clearChecked: "CLEAR CHECKED",
         addCat: "+ NEW ITEM (CATALOG)",
-        catPlaceholder: "Item name (e.g. Peppers, Milk...)",
+        catPlaceholder: "Item name",
         btnCreate: "CREATE",
         catHint: "Click any item below to assign positions per supermarket.",
         allArts: "ALL CATALOG ITEMS",
         newMarket: "+ NEW SUPERMARKET",
-        marketNamePlaceholder: "Name (e.g. Target, Walmart...)",
-        marketCityPlaceholder: "City / Location...",
+        marketNamePlaceholder: "Name",
+        marketCityPlaceholder: "City / Location",
         manageMarkets: "MANAGE SUPERMARKETS & AISLES",
         modalCancel: "CANCEL",
         modalSave: "SAVE LINKS",
@@ -640,14 +661,16 @@
         selectMarketPrompt: "SELECT SUPERMARKET",
         selectArticlePrompt: "SELECT FROM CATALOG",
         noMarketsAvailable: "No supermarkets available",
-        noArticlesAvailable: "No items in catalog"
+        noArticlesAvailable: "No items in catalog",
+        catPickerTitle: "PICK FROM CATALOG",
+        searchArticlePlaceholder: "Search item..."
       }
     };
 
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v9_state';
+    const STORAGE_KEY = 'krillcart_v10_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -663,10 +686,9 @@
 
     function loadState() {
       try {
-        // Cerca prima nella chiave corrente v9, altrimenti recupera dalle precedenti per non perdere nulla
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v8_state') || localStorage.getItem('krillcart_v7_state') || localStorage.getItem('krillcart_v6_state') || localStorage.getItem('krillcart_v5_state');
+          raw = localStorage.getItem('krillcart_v9_state') || localStorage.getItem('krillcart_v8_state') || localStorage.getItem('krillcart_v7_state') || localStorage.getItem('krillcart_v6_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -709,7 +731,6 @@
       document.getElementById('spesa-item-name-input').placeholder = t('spesaPlaceholder');
       document.getElementById('spesa-qty-input').placeholder = t('qtyPlaceholder');
       document.getElementById('add-to-spesa-btn').textContent = t('btnAdd');
-      document.getElementById('lbl-spesa-hint').textContent = t('spesaHint');
       document.getElementById('btn-pick-catalog').textContent = t('btnPickCatalog');
       document.getElementById('lbl-cart-items').textContent = t('cartItems');
       document.getElementById('clear-checked-btn').textContent = t('clearChecked');
@@ -733,6 +754,8 @@
       document.getElementById('btn-import').textContent = t('btnImport');
       document.getElementById('set-backup-hint').textContent = t('setHint');
       document.getElementById('set-btn-close').textContent = t('modalClose');
+      document.getElementById('cat-picker-title').textContent = t('catPickerTitle');
+      document.getElementById('catalog-search-input').placeholder = t('searchArticlePlaceholder');
       document.getElementById('language-select').value = state.language || 'it';
     }
 
@@ -783,10 +806,8 @@
       const startNode = market.nodes.find(n => n.fixed === 'start') || market.nodes[0];
       const endNode = market.nodes.find(n => n.fixed === 'end') || market.nodes[market.nodes.length - 1];
 
-      // Troviamo i nodi associati agli articoli presenti nella lista della spesa
       const activeNodeIds = [...new Set(
         state.spesaList.filter(s => !s.checked).map(s => {
-          // Se l'articolo è collegato al catalogo, usiamo la sua posizione per questo supermercato
           if (s.articleId) {
             const art = state.articles.find(a => a.id === s.articleId);
             return art && art.locations ? art.locations[marketId] : null;
@@ -946,7 +967,6 @@
         });
       });
 
-      // Articoli non assegnati o custom senza catalogo
       const unassignedItems = uncheckedSpesa.filter(s => {
         if (!s.articleId) return true;
         const art = state.articles.find(a => a.id === s.articleId);
@@ -1150,10 +1170,13 @@
     function addCustomArticleToSpesa() {
       const input = document.getElementById('spesa-item-name-input');
       const qtyInput = document.getElementById('spesa-qty-input');
-      const name = input.value.trim();
-      const qty = qtyInput.value.trim() || '1 pz';
+      const unitSelect = document.getElementById('spesa-unit-select');
 
+      const name = input.value.trim();
+      const rawQty = qtyInput.value.trim();
       if (!name) return;
+
+      const qty = rawQty ? `${rawQty} ${unitSelect.value}` : `1 ${unitSelect.value}`;
 
       state.spesaList.push({
         id: 'spesa_' + Date.now(),
@@ -1229,6 +1252,66 @@
 
     function clearCheckedItems() {
       state.spesaList = state.spesaList.filter(s => !s.checked);
+      saveState();
+    }
+
+    // --- CATALOG PICKER MODAL WITH SEARCH & QTY / UNIT ---
+    function openCatalogPickerModal() {
+      document.getElementById('catalog-search-input').value = '';
+      renderCatalogPickerList();
+      document.getElementById('catalog-picker-modal').classList.add('active');
+    }
+
+    function closeCatalogPickerModal() {
+      document.getElementById('catalog-picker-modal').classList.remove('active');
+    }
+
+    function renderCatalogPickerList() {
+      const query = document.getElementById('catalog-search-input').value.toLowerCase().trim();
+      const listEl = document.getElementById('catalog-picker-list');
+
+      const filtered = state.articles.filter(art => art.name.toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">${t('noArticlesAvailable')}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(art => `
+        <div class="modal-picker-item" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span style="font-weight:700; color:var(--cyan); font-size:13px; flex:2;">${escapeHtml(art.name)}</span>
+          <input type="text" id="picker-qty-${art.id}" placeholder="Q.tà" style="width:70px; padding:6px; font-size:11px;" />
+          <select id="picker-unit-${art.id}" style="width:75px; padding:6px; font-size:11px;">
+            <option value="pz">pz</option>
+            <option value="kg">kg</option>
+            <option value="g">g</option>
+            <option value="L">L</option>
+            <option value="ml">ml</option>
+            <option value="conf">conf</option>
+            <option value="bott">bott</option>
+            <option value="lattina">lattina</option>
+          </select>
+        </div>
+      `).join('');
+    }
+
+    function confirmCatalogPickerSelection() {
+      state.articles.forEach(art => {
+        const qtyInput = document.getElementById(`picker-qty-${art.id}`);
+        const unitSelect = document.getElementById(`picker-unit-${art.id}`);
+        if (qtyInput && qtyInput.value.trim() !== '') {
+          const rawQty = qtyInput.value.trim();
+          const qty = `${rawQty} ${unitSelect.value}`;
+          state.spesaList.push({
+            id: 'spesa_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+            articleId: art.id,
+            qty,
+            checked: false
+          });
+        }
+      });
+
+      closeCatalogPickerModal();
       saveState();
     }
 
@@ -1349,38 +1432,6 @@
         state.activeRunMarketId = marketId;
       } else if (context === 'builder') {
         state.activeBuilderMarketId = marketId;
-      }
-      closePickerModal();
-      saveState();
-    }
-
-    function openArticlePickerModal() {
-      const listEl = document.getElementById('picker-modal-list');
-      document.getElementById('picker-modal-title').textContent = t('selectArticlePrompt');
-
-      if (state.articles.length === 0) {
-        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">${t('noArticlesAvailable')}</div>`;
-      } else {
-        listEl.innerHTML = state.articles.map(art => `
-          <div class="modal-picker-item" onclick="selectArticleFromPicker('${art.id}')">
-            <div>
-              <div style="font-weight:700; color:var(--cyan); font-size:13px;">${escapeHtml(art.name)}</div>
-            </div>
-          </div>
-        `).join('');
-      }
-      document.getElementById('picker-modal').classList.add('active');
-    }
-
-    function selectArticleFromPicker(articleId) {
-      const art = state.articles.find(a => a.id === articleId);
-      if (art) {
-        state.spesaList.push({
-          id: 'spesa_' + Date.now(),
-          articleId: art.id,
-          qty: '1 pz',
-          checked: false
-        });
       }
       closePickerModal();
       saveState();
