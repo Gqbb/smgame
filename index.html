@@ -906,129 +906,334 @@
       });
     }
 
-    // Prevents immediate U-turn (returning to the exact previous node), but allows revisiting past corridors/aisles
+    // =========================================================
+    // ROUTING ENGINE v35
+    // BFS sullo stato (nodo precedente, nodo corrente):
+    // impedisce l'inversione immediata senza vietare di
+    // visitare nuovamente nodi già incontrati.
+    // =========================================================
     function bfsShortestPathWithNoBacktrack(startId, endId, prevNodeId, adj) {
+      if (startId == null || endId == null) return null;
       if (startId === endId) return [startId];
-      const queue = [{ path: [startId], prev: prevNodeId }];
-      const visitedInThisSearch = new Set([startId]);
 
-      while (queue.length > 0) {
-        const { path, prev } = queue.shift();
-        const curr = path[path.length - 1];
+      const queue = [{
+        current: startId,
+        previous: prevNodeId ?? null,
+        parent: -1
+      }];
+      const seen = new Set([JSON.stringify([prevNodeId ?? null, startId])]);
+      let head = 0;
+      let goalIndex = -1;
 
-        if (curr === endId) return path;
+      while (head < queue.length) {
+        const stateIndex = head++;
+        const currentState = queue[stateIndex];
 
-        for (const neighbor of (adj[curr] || [])) {
-          // Strictly forbid immediate U-turn (going back to the node we just stepped from)
-          if (neighbor === prev && path.length > 1) continue;
+        for (const neighbor of (adj[currentState.current] || [])) {
+          // Divieto assoluto di tornare al nodo appena lasciato.
+          if (neighbor === currentState.previous) continue;
 
-          if (!visitedInThisSearch.has(neighbor)) {
-            visitedInThisSearch.add(neighbor);
-            queue.push({
-              path: [...path, neighbor],
-              prev: curr
-            });
+          const key = JSON.stringify([currentState.current, neighbor]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+
+          const nextIndex = queue.length;
+          queue.push({
+            current: neighbor,
+            previous: currentState.current,
+            parent: stateIndex
+          });
+
+          if (neighbor === endId) {
+            goalIndex = nextIndex;
+            break;
           }
         }
+
+        if (goalIndex !== -1) break;
       }
-      return [startId, endId];
+
+      // Nessun collegamento valido: non inventare mai un arco.
+      if (goalIndex === -1) return null;
+
+      const path = [];
+      for (let i = goalIndex; i !== -1; i = queue[i].parent) {
+        path.push(queue[i].current);
+      }
+      path.reverse();
+      return path;
+    }
+
+    // Distanze e cammini minimi ordinari fra tutte le coppie.
+    // Un cammino minimo non contiene mai un'inversione immediata.
+    function buildAllPairsPaths(nodeIds, adj) {
+      const paths = new Map();
+
+      for (const source of nodeIds) {
+        const queue = [source];
+        const parent = new Map([[source, null]]);
+        let head = 0;
+
+        while (head < queue.length) {
+          const current = queue[head++];
+
+          for (const next of (adj[current] || [])) {
+            if (parent.has(next)) continue;
+            parent.set(next, current);
+            queue.push(next);
+          }
+        }
+
+        const fromSource = new Map();
+        for (const destination of nodeIds) {
+          if (!parent.has(destination)) {
+            fromSource.set(destination, null);
+            continue;
+          }
+
+          const path = [];
+          let cursor = destination;
+          while (cursor !== null) {
+            path.push(cursor);
+            cursor = parent.get(cursor);
+          }
+          path.reverse();
+          fromSource.set(destination, path);
+        }
+
+        paths.set(source, fromSource);
+      }
+
+      return paths;
     }
 
     function computeMarketRoute(marketId) {
       const market = state.markets.find(m => m.id === marketId);
-      if (!market || market.nodes.length === 0) return { orderedTargetNodes: [], originNodeId: null };
+      if (!market || !Array.isArray(market.nodes) || market.nodes.length === 0) {
+        return {
+          orderedTargetNodes: [],
+          originNodeId: null,
+          previousNodeId: null
+        };
+      }
 
       updateMarketNodeCoordinates(market);
+
       const adj = getMarketAdjacency(market);
+      const validNodeIds = new Set(market.nodes.map(n => n.id));
 
       const startNode = market.nodes.find(n => n.fixed === 'start');
       const endNode = market.nodes.find(n => n.fixed === 'end');
-      const startNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
+      const startNodeId = startNode ? startNode.id : market.nodes[0].id;
       const endNodeId = endNode ? endNode.id : null;
 
-      const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
+      // Raggruppa gli articoli non spuntati per reparto.
+      // Più articoli nello stesso reparto richiedono una sola tappa.
+      const uncheckedSpesa = state.spesaList.filter(item => !item.checked);
       const targetNodeIdsSet = new Set();
-      uncheckedSpesa.forEach(s => {
-        if (s.articleId) {
-          const art = state.articles.find(a => a.id === s.articleId);
-          if (art && art.locations && art.locations[marketId]) {
-            targetNodeIdsSet.add(art.locations[marketId]);
-          }
+
+      for (const item of uncheckedSpesa) {
+        if (!item.articleId) continue;
+        const article = state.articles.find(a => a.id === item.articleId);
+        const nodeId = article?.locations?.[marketId];
+        if (nodeId && validNodeIds.has(nodeId)) {
+          targetNodeIdsSet.add(nodeId);
         }
-      });
+      }
 
       if (targetNodeIdsSet.size === 0) {
-        return { orderedTargetNodes: [], originNodeId: startNodeId };
+        return {
+          orderedTargetNodes: [],
+          originNodeId: startNodeId,
+          previousNodeId: null
+        };
       }
 
+      // La posizione corrente è l'ultimo reparto spuntato.
+      // Il precedente è l'ultimo reparto distinto visitato prima,
+      // non semplicemente l'articolo spuntato prima (potrebbe
+      // appartenere allo stesso reparto).
       const checkedSpesa = state.spesaList
-        .filter(s => s.checked && s.checkedAt)
+        .filter(item => item.checked && item.checkedAt)
         .sort((a, b) => b.checkedAt - a.checkedAt);
 
+      function getItemNodeId(item) {
+        if (!item?.articleId) return null;
+        const article = state.articles.find(a => a.id === item.articleId);
+        const id = article?.locations?.[marketId];
+        return id && validNodeIds.has(id) ? id : null;
+      }
+
       let originNodeId = null;
-      let prevNodeId = null;
+      let previousNodeId = null;
 
-      if (checkedSpesa.length > 0) {
-        const lastChecked = checkedSpesa[0];
-        if (lastChecked.articleId) {
-          const art = state.articles.find(a => a.id === lastChecked.articleId);
-          if (art && art.locations && art.locations[marketId]) {
-            originNodeId = art.locations[marketId];
-          }
-        }
-        if (checkedSpesa.length > 1) {
-          const prevChecked = checkedSpesa[1];
-          if (prevChecked.articleId) {
-            const artPrev = state.articles.find(a => a.id === prevChecked.articleId);
-            if (artPrev && artPrev.locations && artPrev.locations[marketId]) {
-              prevNodeId = artPrev.locations[marketId];
-            }
-          }
-        }
-      }
+      for (const item of checkedSpesa) {
+        const id = getItemNodeId(item);
+        if (!id) continue;
 
-      if (!originNodeId) {
-        originNodeId = startNodeId;
-      }
-
-      // Generate multiple candidate paths and select the most efficient serpentine route
-      const orderedTargetNodes = [];
-      let currentLoc = originNodeId;
-      let currentPrev = prevNodeId;
-
-      while (targetNodeIdsSet.size > 0) {
-        let nearestTarget = null;
-        let shortestPathLen = Infinity;
-        let bestPath = null;
-
-        targetNodeIdsSet.forEach(targetId => {
-          const path = bfsShortestPathWithNoBacktrack(currentLoc, targetId, currentPrev, adj);
-          if (path.length < shortestPathLen) {
-            shortestPathLen = path.length;
-            nearestTarget = targetId;
-            bestPath = path;
-          }
-        });
-
-        if (nearestTarget && bestPath) {
-          orderedTargetNodes.push(nearestTarget);
-          targetNodeIdsSet.delete(nearestTarget);
-          currentPrev = bestPath.length > 1 ? bestPath[bestPath.length - 2] : currentLoc;
-          currentLoc = nearestTarget;
-        } else {
+        if (!originNodeId) {
+          originNodeId = id;
+        } else if (id !== originNodeId) {
+          previousNodeId = id;
           break;
         }
       }
 
-      // Ensure the final step targets the checkout/end node if configured
-      if (endNodeId && orderedTargetNodes.length > 0 && !orderedTargetNodes.includes(endNodeId)) {
-        // Append end node as final funnel if all shopping targets are cleared
+      if (!originNodeId) originNodeId = startNodeId;
+
+      // Conserva l’insieme originale per contare anche eventuali
+      // ritorni al reparto obbligatorio da cui l’utente è già partito.
+      const allRequiredTargetIds = new Set(targetNodeIdsSet);
+
+      // Se il reparto corrente è anche una tappa richiesta, va mostrato
+      // come prima tappa (distanza zero), ma non va cercato nuovamente.
+      const originIsRequired = targetNodeIdsSet.has(originNodeId);
+      targetNodeIdsSet.delete(originNodeId);
+
+      if (targetNodeIdsSet.size === 0) {
+        return {
+          orderedTargetNodes: originIsRequired ? [originNodeId] : [],
+          originNodeId,
+          previousNodeId
+        };
       }
 
-      return { orderedTargetNodes, originNodeId };
+      // Calcola una volta sola i cammini minimi fra i nodi.
+      const nodeIds = market.nodes.map(node => node.id);
+      const allPairsPaths = buildAllPairsPaths(nodeIds, adj);
+
+      // Prima costruisce un ordine greedy usando la distanza reale
+      // del grafo e rispettando il nodo precedente nel primo passo.
+      // Ogni nodo obbligatorio compare una sola volta nell'ordine.
+      const remaining = new Set(targetNodeIdsSet);
+      const greedyOrder = [];
+      let current = originNodeId;
+      let previous = previousNodeId;
+
+      while (remaining.size > 0) {
+        let bestTarget = null;
+        let bestPath = null;
+        let bestDistance = Infinity;
+
+        for (const targetId of remaining) {
+          const path = bfsShortestPathWithNoBacktrack(
+            current, targetId, previous, adj
+          );
+
+          if (!path) continue;
+
+          const distance = path.length - 1;
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestTarget = targetId;
+            bestPath = path;
+          }
+        }
+
+        // Restano solo reparti non raggiungibili rispettando i vincoli.
+        if (bestTarget === null) break;
+
+        greedyOrder.push(bestTarget);
+        remaining.delete(bestTarget);
+
+        if (bestPath.length > 1) {
+          previous = bestPath[bestPath.length - 2];
+        }
+        current = bestTarget;
+      }
+
+      // Miglioramento 2-opt dell'ordine: riduce la lunghezza totale
+      // stimata senza enumerare tutte le permutazioni (che diventano
+      // ingestibili con 15-30 tappe). Il nodo casse resta in fondo.
+      // A parità di distanza, privilegia cammini che attraversano meno
+      // volte reparti obbligatori già incontrati.
+      const requiredSet = allRequiredTargetIds;
+      const routeEnd = endNodeId && endNodeId !== originNodeId &&
+        !requiredSet.has(endNodeId) ? endNodeId : null;
+
+      function evaluateOrder(order) {
+        const sequence = [originNodeId, ...order];
+        if (routeEnd) sequence.push(routeEnd);
+
+        let totalDistance = 0;
+        let repeatedRequired = 0;
+        const seenRequired = new Set();
+
+        if (requiredSet.has(originNodeId)) {
+          seenRequired.add(originNodeId);
+        }
+
+        for (let i = 0; i < sequence.length - 1; i++) {
+          const from = sequence[i];
+          const to = sequence[i + 1];
+          const path = allPairsPaths.get(from)?.get(to);
+
+          if (!path) return { distance: Infinity, repeats: Infinity };
+
+          totalDistance += path.length - 1;
+
+          // Escludiamo il primo nodo: è già stato conteggiato
+          // nella tratta precedente.
+          for (let j = 1; j < path.length; j++) {
+            const nodeId = path[j];
+            if (!requiredSet.has(nodeId)) continue;
+
+            if (seenRequired.has(nodeId)) {
+              repeatedRequired++;
+            } else {
+              seenRequired.add(nodeId);
+            }
+          }
+        }
+
+        return { distance: totalDistance, repeats: repeatedRequired };
+      }
+
+      let optimizedOrder = greedyOrder.filter(id => id !== originNodeId);
+      let bestScore = evaluateOrder(optimizedOrder);
+
+      // Numero di passate limitato: costo prevedibile su smartphone.
+      // Si accettano solo miglioramenti lessicografici:
+      // prima meno archi, poi meno ripetizioni dei reparti obbligatori.
+      for (let pass = 0; pass < 3; pass++) {
+        let improved = false;
+
+        for (let i = 0; i < optimizedOrder.length - 1; i++) {
+          for (let j = i + 1; j < optimizedOrder.length; j++) {
+            const candidate = optimizedOrder.slice();
+            const reversed = candidate.slice(i, j + 1).reverse();
+            candidate.splice(i, reversed.length, ...reversed);
+
+            const score = evaluateOrder(candidate);
+            const isBetter =
+              score.distance < bestScore.distance ||
+              (
+                score.distance === bestScore.distance &&
+                score.repeats < bestScore.repeats
+              );
+
+            if (isBetter) {
+              optimizedOrder = candidate;
+              bestScore = score;
+              improved = true;
+            }
+          }
+        }
+
+        if (!improved) break;
+      }
+
+      return {
+        orderedTargetNodes: originIsRequired
+          ? [originNodeId, ...optimizedOrder]
+          : optimizedOrder,
+        originNodeId,
+        previousNodeId,
+        unreachableTargetNodeIds: [...remaining]
+      };
     }
 
-    // ==========================================
+        // ==========================================
     // 3. UI RENDERING
     // ==========================================
     function renderAll() {
@@ -1073,7 +1278,7 @@
       const market = activeMarket;
       if (!market) return;
 
-      const { orderedTargetNodes, originNodeId } = computeMarketRoute(market.id);
+      const { orderedTargetNodes, originNodeId, previousNodeId } = computeMarketRoute(market.id);
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const checkedSpesa = state.spesaList.filter(s => s.checked);
 
@@ -1107,7 +1312,7 @@
       let routePathIds = [];
       if (originNodeId && currentTargetId) {
         const adj = getMarketAdjacency(market);
-        routePathIds = bfsShortestPathWithNoBacktrack(originNodeId, currentTargetId, null, adj);
+        routePathIds = bfsShortestPathWithNoBacktrack(originNodeId, currentTargetId, previousNodeId, adj) || [];
       } else if (currentTargetId) {
         routePathIds = [currentTargetId];
       }
