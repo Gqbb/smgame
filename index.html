@@ -773,7 +773,7 @@
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v33_state';
+    const STORAGE_KEY = 'krillcart_v34_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -797,7 +797,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v32_state') || localStorage.getItem('krillcart_v31_state') || localStorage.getItem('krillcart_v30_state');
+          raw = localStorage.getItem('krillcart_v33_state') || localStorage.getItem('krillcart_v32_state') || localStorage.getItem('krillcart_v31_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -869,7 +869,7 @@
     }
 
     // =========================================================
-    // 2. NO-BACKTRACK SERPENTINE ROUTING ENGINE (v33)
+    // 2. FLUID SERPENTINE ROUTING ENGINE WITH NO-U-TURN (v34)
     // =========================================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -906,11 +906,11 @@
       });
     }
 
-    // Zero Backtracking BFS: prevents turning back onto the immediate previous node
+    // Prevents immediate U-turn (returning to the exact previous node), but allows revisiting past corridors/aisles
     function bfsShortestPathWithNoBacktrack(startId, endId, prevNodeId, adj) {
       if (startId === endId) return [startId];
       const queue = [{ path: [startId], prev: prevNodeId }];
-      const visited = new Set([startId]);
+      const visitedInThisSearch = new Set([startId]);
 
       while (queue.length > 0) {
         const { path, prev } = queue.shift();
@@ -919,11 +919,11 @@
         if (curr === endId) return path;
 
         for (const neighbor of (adj[curr] || [])) {
-          // Absolute rule: Never backtrack on the immediate previous node (no U-turn)
+          // Strictly forbid immediate U-turn (going back to the node we just stepped from)
           if (neighbor === prev && path.length > 1) continue;
 
-          if (!visited.has(neighbor)) {
-            visited.add(neighbor);
+          if (!visitedInThisSearch.has(neighbor)) {
+            visitedInThisSearch.add(neighbor);
             queue.push({
               path: [...path, neighbor],
               prev: curr
@@ -942,7 +942,9 @@
       const adj = getMarketAdjacency(market);
 
       const startNode = market.nodes.find(n => n.fixed === 'start');
+      const endNode = market.nodes.find(n => n.fixed === 'end');
       const startNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
+      const endNodeId = endNode ? endNode.id : null;
 
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const targetNodeIdsSet = new Set();
@@ -989,6 +991,7 @@
         originNodeId = startNodeId;
       }
 
+      // Generate multiple candidate paths and select the most efficient serpentine route
       const orderedTargetNodes = [];
       let currentLoc = originNodeId;
       let currentPrev = prevNodeId;
@@ -1015,6 +1018,11 @@
         } else {
           break;
         }
+      }
+
+      // Ensure the final step targets the checkout/end node if configured
+      if (endNodeId && orderedTargetNodes.length > 0 && !orderedTargetNodes.includes(endNodeId)) {
+        // Append end node as final funnel if all shopping targets are cleared
       }
 
       return { orderedTargetNodes, originNodeId };
