@@ -352,7 +352,7 @@
       box-shadow: 0 0 25px var(--cyan-glow);
       width: 100%;
       max-width: 480px;
-      max-height: 90vh;
+      max-height: 92vh;
       overflow-y: auto;
       padding: 20px;
     }
@@ -366,8 +366,6 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 200px;
-      overflow-y: auto;
       margin-bottom: 12px;
       border: 1px solid var(--border-dim);
       padding: 8px;
@@ -537,12 +535,12 @@
       <div style="font-size:9px; color:var(--cyan); margin-bottom:4px;" class="pixel-font">DA ASSEGNARE:</div>
       <div class="modal-checklist" id="batch-unassigned-checklist"></div>
 
-      <div style="font-size:9px; color:var(--yellow); margin-top:6px; margin-bottom:4px;" class="pixel-font">GIÀ IN QUESTA CORSIA (RIMUOVI SE NECESSARIO):</div>
+      <div style="font-size:9px; color:var(--yellow); margin-top:6px; margin-bottom:4px;" class="pixel-font">GIÀ IN QUESTA CORSIA:</div>
       <div class="modal-checklist" id="batch-assigned-checklist" style="border-color:var(--border-dim);"></div>
 
       <div style="display:flex; gap:8px; margin-top:12px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()">CHIUDI / ANNULLA</button>
-        <button class="btn btn-green" style="flex:1;" onclick="confirmBatchAssign()">SALVA SELEZIONATI</button>
+        <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()">CHIUDI</button>
+        <button class="btn btn-green" style="flex:1;" onclick="confirmBatchAssign()">SALVA</button>
       </div>
     </div>
   </div>
@@ -783,7 +781,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v19_state';
+    const STORAGE_KEY = 'krillcart_v20_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -807,7 +805,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v18_state') || localStorage.getItem('krillcart_v17_state') || localStorage.getItem('krillcart_v16_state');
+          raw = localStorage.getItem('krillcart_v19_state') || localStorage.getItem('krillcart_v18_state') || localStorage.getItem('krillcart_v17_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
