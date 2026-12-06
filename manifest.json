@@ -1,23 +1,18 @@
 {
-  "name": "SM Game",
-  "short_name": "SM Game",
+  "name": "KRILLCART // Tactical Grocery Navigator",
+  "short_name": "KRILLCART",
+  "description": "Navigatore tattico a grafo per ottimizzare il percorso della spesa al supermercato.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f9fafb",
-  "theme_color": "#121212",
+  "background_color": "#090e1a",
+  "theme_color": "#090e1a",
   "icons": [
     {
-      "src": "./icon_512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./icon_192.png",
-      "sizes": "192x192",
-      "type": "image/png",
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
