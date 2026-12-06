@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KRILLCART // Tactical Grocery Navigator</title>
+  <title>KRILLCART // Tactical Grocery Graph Navigator</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#090e1a" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
@@ -783,7 +783,7 @@
     // ==========================================
     // 1. STORAGE & MIGRATION
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v27_state';
+    const STORAGE_KEY = 'krillcart_v28_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -807,7 +807,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v26_state') || localStorage.getItem('krillcart_v25_state') || localStorage.getItem('krillcart_v24_state');
+          raw = localStorage.getItem('krillcart_v27_state') || localStorage.getItem('krillcart_v26_state') || localStorage.getItem('krillcart_v25_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -879,7 +879,7 @@
     }
 
     // ==========================================
-    // 2. GRAPH-BASED BFS ROUTING ENGINE (EXACT USER LOGIC)
+    // 2. PERFECTED ADJACENCY & BFS ROUTING ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -942,11 +942,10 @@
       updateMarketNodeCoordinates(market);
       const adj = getMarketAdjacency(market);
 
-      // Find start node
       const startNode = market.nodes.find(n => n.fixed === 'start');
       const startNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
 
-      // Determine current origin based on the last checked item
+      // 1. Determine origin: last checked item's node location, or start node if none checked
       const checkedSpesa = state.spesaList.filter(s => s.checked);
       let originNodeId = null;
       for (let i = checkedSpesa.length - 1; i >= 0; i--) {
@@ -963,7 +962,7 @@
         originNodeId = startNodeId;
       }
 
-      // Collect all node IDs that have remaining unchecked items
+      // 2. Gather all node IDs with remaining unchecked items
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const targetNodeIdsSet = new Set();
       uncheckedSpesa.forEach(s => {
@@ -979,17 +978,18 @@
         return { orderedTargetNodes: [], originNodeId };
       }
 
-      // GRAPH EXPLORATION (BFS from originNodeId to find closest/connected nodes with items)
+      // 3. BFS traversal starting from originNodeId to order targets by actual graph proximity
       const orderedTargetNodes = [];
       const visitedNodes = new Set();
-      let queue = [originNodeId];
-      visitedNodes.add(originNodeId);
-
-      // If origin itself has items, put it first if not already
+      
+      // If the current origin itself contains remaining items, put it first
       if (targetNodeIdsSet.has(originNodeId)) {
         orderedTargetNodes.push(originNodeId);
         targetNodeIdsSet.delete(originNodeId);
       }
+
+      let queue = [originNodeId];
+      visitedNodes.add(originNodeId);
 
       while (queue.length > 0 && targetNodeIdsSet.size > 0) {
         const nextQueue = [];
@@ -1008,7 +1008,7 @@
         queue = nextQueue;
       }
 
-      // If any unreachable/isolated nodes with items remain, append them safely
+      // Fallback for any disconnected/isolated nodes
       targetNodeIdsSet.forEach(nodeId => orderedTargetNodes.push(nodeId));
 
       return { orderedTargetNodes, originNodeId };
