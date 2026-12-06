@@ -67,14 +67,17 @@
     .logo-title { font-size: 14px; color: var(--cyan); text-shadow: 2px 0 var(--pink), -1px 0 #38bdf8; }
     .logo-sub { font-size: 9px; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; }
 
-    .badge-count {
+    .header-btn {
       background: var(--bg-card);
       border: 1px solid var(--cyan);
       color: var(--cyan);
       padding: 6px 10px;
       font-size: 11px;
       font-weight: 700;
+      cursor: pointer;
       box-shadow: 0 0 10px var(--cyan-glow);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
     }
 
     nav {
@@ -116,7 +119,6 @@
     .view.active { display: block; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* Sub-tabs for List section */
     .subnav {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -323,31 +325,31 @@
   <header>
     <div class="logo-wrap">
       <div class="logo-title pixel-font">KRILLCART</div>
-      <div class="logo-sub">Multi-Market Graph Navigator</div>
+      <div class="logo-sub" id="lbl-subtitle">Tactical Grocery Navigator</div>
     </div>
-    <div class="badge-count" id="header-progress">0/0 PRESI</div>
+    <button class="header-btn" onclick="openSettingsModal()">⚙ IMP</button>
   </header>
 
   <nav>
-    <button class="nav-btn active" data-tab="run">1. SPESA</button>
-    <button class="nav-btn" data-tab="list">2. LISTA</button>
-    <button class="nav-btn" data-tab="builder">3. GRAFO</button>
+    <button class="nav-btn active" data-tab="run" id="nav-run">1. SPESA</button>
+    <button class="nav-btn" data-tab="list" id="nav-list">2. LISTA</button>
+    <button class="nav-btn" data-tab="builder" id="nav-builder">3. GRAFO</button>
   </nav>
 
   <main>
     <!-- VIEW 1: GUIDED RUN -->
     <section id="view-run" class="view active">
       <div class="market-selector-bar">
-        <span style="font-size:10px; color:var(--text-muted);">SUPERMERCATO:</span>
+        <span style="font-size:10px; color:var(--text-muted);" id="lbl-market-sel">SUPERMERCATO:</span>
         <select id="active-market-select" onchange="switchRunMarket(this.value)"></select>
       </div>
 
       <div class="map-viewport">
         <svg id="graph-svg" viewBox="0 0 400 220"></svg>
         <div class="map-legend">
-          <span><i class="legend-dot" style="background:var(--pink)"></i>TAPPA ATTUALE</span>
-          <span><i class="legend-dot" style="background:var(--cyan)"></i>PERCORSO</span>
-          <span><i class="legend-dot" style="background:var(--green)"></i>FATTO</span>
+          <span><i class="legend-dot" style="background:var(--pink)"></i><span id="leg-current">TAPPA</span></span>
+          <span><i class="legend-dot" style="background:var(--cyan)"></i><span id="leg-path">PERCORSO</span></span>
+          <span><i class="legend-dot" style="background:var(--green)"></i><span id="leg-done">FATTO</span></span>
         </div>
       </div>
 
@@ -357,15 +359,15 @@
     <!-- VIEW 2: LIST & CATALOG SUBPAGES -->
     <section id="view-list" class="view">
       <div class="subnav">
-        <button class="subnav-btn active" onclick="switchListSub('spesa')">SPESA</button>
-        <button class="subnav-btn" onclick="switchListSub('catalogo')">CATALOGO</button>
+        <button class="subnav-btn active" onclick="switchListSub('spesa')" id="sub-spesa-btn">SPESA</button>
+        <button class="subnav-btn" onclick="switchListSub('catalogo')" id="sub-catalog-btn">CATALOGO</button>
       </div>
 
       <!-- Subview: Spesa -->
       <div id="subview-spesa" class="subview active">
         <div class="arcade-box highlight-cyan">
           <div class="section-label pixel-font">
-            <span>+ AGGIUNGI ALLA LISTA SPESA</span>
+            <span id="lbl-add-spesa">+ AGGIUNGI ALLA LISTA SPESA</span>
           </div>
           <div class="input-row">
             <select id="active-spesa-market" onchange="updateAddArticleDropdown()"></select>
@@ -379,8 +381,8 @@
 
         <div class="arcade-box">
           <div class="section-label pixel-font">
-            <span>ARTICOLI DA COMPRARE</span>
-            <button class="btn btn-pink btn-sm" id="clear-checked-btn">PULISCI SPUNTATI</button>
+            <span id="lbl-cart-items">ARTICOLI DA COMPRARE</span>
+            <button class="btn btn-pink btn-sm" id="clear-checked-btn" onclick="clearCheckedItems()">PULISCI SPUNTATI</button>
           </div>
           <div class="item-list" id="manage-list"></div>
         </div>
@@ -390,20 +392,20 @@
       <div id="subview-catalogo" class="subview">
         <div class="arcade-box highlight-pink">
           <div class="section-label pixel-font">
-            <span>+ NUOVO ARTICOLO (CATALOGO)</span>
+            <span id="lbl-add-cat">+ NUOVO ARTICOLO (CATALOGO)</span>
           </div>
           <div class="input-row" style="margin-bottom:0;">
             <input type="text" id="new-catalog-name" placeholder="Nome articolo (es. Peperoni, Latte...)" />
-            <button class="btn btn-pink" onclick="createCatalogArticle()">CREA</button>
+            <button class="btn btn-pink" onclick="createCatalogArticle()" id="btn-create-art">CREA</button>
           </div>
-          <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">
+          <div style="font-size:10px; color:var(--text-muted); margin-top:6px;" id="lbl-cat-hint">
             Clicca su un articolo nella lista sotto per assegnare le posizioni in ogni supermercato.
           </div>
         </div>
 
         <div class="arcade-box">
           <div class="section-label pixel-font">
-            <span>TUTTI GLI ARTICOLI IN CATALOGO</span>
+            <span id="lbl-all-arts">TUTTI GLI ARTICOLI IN CATALOGO</span>
           </div>
           <div class="item-list" id="catalog-articles-container"></div>
         </div>
@@ -414,20 +416,20 @@
     <section id="view-builder" class="view">
       <div class="arcade-box highlight-pink">
         <div class="section-label pixel-font">
-          <span>+ NUOVO SUPERMERCATO</span>
+          <span id="lbl-new-market">+ NUOVO SUPERMERCATO</span>
         </div>
         <div class="input-row" style="margin-bottom:6px;">
           <input type="text" id="market-name-input" placeholder="Nome (es. Visotto, Conad...)" />
         </div>
         <div class="input-row" style="margin-bottom:0;">
           <input type="text" id="market-city-input" placeholder="Città / Luogo (es. Motta di Livenza...)" />
-          <button class="btn btn-pink" id="add-market-btn">CREA</button>
+          <button class="btn btn-pink" id="add-market-btn" onclick="createNewMarket()">CREA</button>
         </div>
       </div>
 
       <div class="arcade-box">
         <div class="section-label pixel-font">
-          <span>GESTISCI SUPERMERCATI E REPARTI</span>
+          <span id="lbl-manage-markets">GESTISCI SUPERMERCATI E REPARTI</span>
         </div>
         <div class="input-row" style="margin-bottom:14px;">
           <select id="builder-market-select" onchange="renderBuilderView()"></select>
@@ -444,8 +446,8 @@
       <div class="modal-title pixel-font" id="modal-title-text">COLLEGA REPARTO</div>
       <div class="modal-checklist" id="modal-checklist-area"></div>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeConnectModal()">ANNULLA</button>
-        <button class="btn btn-green" style="flex:1;" onclick="saveModalConnections()">SALVA LINK</button>
+        <button class="btn btn-pink" style="flex:1;" onclick="closeConnectModal()" id="modal-btn-cancel">ANNULLA</button>
+        <button class="btn btn-green" style="flex:1;" onclick="saveModalConnections()" id="modal-btn-save">SALVA LINK</button>
       </div>
     </div>
   </div>
@@ -455,8 +457,34 @@
       <div class="modal-title pixel-font" id="article-modal-title">CONFIGURA POSIZIONI ARTICOLO</div>
       <div id="article-modal-body" style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;"></div>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeArticleModal()">CHIUDI</button>
+        <button class="btn btn-pink" style="flex:1;" onclick="closeArticleModal()" id="art-modal-close">CHIUDI</button>
       </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal-box">
+      <div class="modal-title pixel-font" id="set-title">IMPOSTAZIONI & DATI</div>
+      <div style="display:flex; flex-direction:column; gap:16px; margin-bottom:20px;">
+        <div>
+          <label style="font-size:10px; color:var(--cyan); display:block; margin-bottom:6px;" id="set-lang-lbl">LINGUA / LANGUAGE</label>
+          <select id="language-select" onchange="changeLanguage(this.value)">
+            <option value="it">Italiano</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div style="border-top: 1px solid var(--border-dim); padding-top: 12px;">
+          <label style="font-size:10px; color:var(--cyan); display:block; margin-bottom:6px;" id="set-backup-lbl">BACKUP DATI (JSON)</label>
+          <div style="display:flex; gap:8px; margin-bottom:8px;">
+            <button class="btn btn-green" style="flex:1; font-size:8px; padding:10px;" onclick="exportJSON()" id="btn-export">ESPORTA</button>
+            <button class="btn btn-pink" style="flex:1; font-size:8px; padding:10px;" onclick="document.getElementById('import-file-input').click()" id="btn-import">IMPORTA</button>
+            <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="importJSON(event)" />
+          </div>
+          <div style="font-size:9px; color:var(--text-muted);" id="set-backup-hint">Esporta tutto il catalogo, supermercati e lista in un file o ripristinalo.</div>
+        </div>
+      </div>
+      <button class="btn" style="width:100%;" onclick="closeSettingsModal()" id="set-btn-close">CHIUDI</button>
     </div>
   </div>
 
@@ -468,15 +496,118 @@
     }
 
     // ==========================================
-    // 1. STATE & STORAGE
+    // 0. DICTIONARY & LOCALIZATION
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v6_state';
+    const DICT = {
+      it: {
+        subtitle: "Multi-Market Graph Navigator",
+        navRun: "1. SPESA",
+        navList: "2. LISTA",
+        navBuilder: "3. GRAFO",
+        marketSel: "SUPERMERCATO:",
+        legCurrent: "TAPPA",
+        legPath: "PERCORSO",
+        legDone: "FATTO",
+        subSpesa: "SPESA",
+        subCatalog: "CATALOGO",
+        addSpesa: "+ AGGIUNGI ALLA LISTA SPESA",
+        spesaPlaceholder: "Q.tà (es. 2, 500g, 1L)",
+        btnAdd: "AGGIUNGI",
+        cartItems: "ARTICOLI DA COMPRARE",
+        clearChecked: "PULISCI SPUNTATI",
+        addCat: "+ NUOVO ARTICOLO (CATALOGO)",
+        catPlaceholder: "Nome articolo (es. Peperoni, Latte...)",
+        btnCreate: "CREA",
+        catHint: "Clicca su un articolo nella lista sotto per assegnare le posizioni in ogni supermercato.",
+        allArts: "TUTTI GLI ARTICOLI IN CATALOGO",
+        newMarket: "+ NUOVO SUPERMERCATO",
+        marketNamePlaceholder: "Nome (es. Visotto, Conad...)",
+        marketCityPlaceholder: "Città / Luogo (es. Motta di Livenza...)",
+        manageMarkets: "GESTISCI SUPERMERCATI E REPARTI",
+        modalCancel: "ANNULLA",
+        modalSave: "SALVA LINK",
+        modalClose: "CHIUDI",
+        setTitle: "IMPOSTAZIONI & DATI",
+        setLang: "LINGUA / LANGUAGE",
+        setBackup: "BACKUP DATI (JSON)",
+        btnExport: "ESPORTA",
+        btnImport: "IMPORTA",
+        setHint: "Esporta tutto il catalogo, supermercati e lista in un file o ripristinalo.",
+        missionDone: "MISSIONE COMPLETATA!",
+        missionDoneSub: "Tutti gli articoli per questo supermercato sono nel carrello.",
+        newRun: "NUOVA SPESA",
+        nextStop: "▶ PROSSIMA TAPPA",
+        unassignedWarn: "⚠ Reparto non ancora assegnato nel catalogo",
+        emptyList: "La lista della spesa è vuota. Aggiungi articoli dal catalogo sopra.",
+        emptyCat: "Nessun articolo nel catalogo. Creane uno sopra.",
+        emptyMarkets: "Nessun supermercato configurato.<br><br>Vai su <strong>3. GRAFO</strong> per crearne uno.",
+        noRooms: "Nessun reparto in questo supermercato.",
+        isolatedNode: "Nodo isolato (nessun collegamento)",
+        linksBtn: "+ GESTISCI COLLEGAMENTI",
+        configArt: "CONFIGURA POSIZIONI ARTICOLO",
+        unassignedOpt: "-- Non assegnato --"
+      },
+      en: {
+        subtitle: "Multi-Market Graph Navigator",
+        navRun: "1. SHOP",
+        navList: "2. LIST",
+        navBuilder: "3. GRAPH",
+        marketSel: "SUPERMARKET:",
+        legCurrent: "CURRENT",
+        legPath: "PATH",
+        legDone: "DONE",
+        subSpesa: "SHOPPING",
+        subCatalog: "CATALOG",
+        addSpesa: "+ ADD TO SHOPPING LIST",
+        spesaPlaceholder: "Qty (e.g. 2, 500g, 1L)",
+        btnAdd: "ADD",
+        cartItems: "ITEMS TO BUY",
+        clearChecked: "CLEAR CHECKED",
+        addCat: "+ NEW ITEM (CATALOG)",
+        catPlaceholder: "Item name (e.g. Peppers, Milk...)",
+        btnCreate: "CREATE",
+        catHint: "Click any item below to assign positions per supermarket.",
+        allArts: "ALL CATALOG ITEMS",
+        newMarket: "+ NEW SUPERMARKET",
+        marketNamePlaceholder: "Name (e.g. Target, Walmart...)",
+        marketCityPlaceholder: "City / Location...",
+        manageMarkets: "MANAGE SUPERMARKETS & AISLES",
+        modalCancel: "CANCEL",
+        modalSave: "SAVE LINKS",
+        modalClose: "CLOSE",
+        setTitle: "SETTINGS & DATA",
+        setLang: "LANGUAGE / LINGUA",
+        setBackup: "DATA BACKUP (JSON)",
+        btnExport: "EXPORT",
+        btnImport: "IMPORT",
+        setHint: "Export all catalog, supermarkets and list to a JSON file or restore it.",
+        missionDone: "MISSION COMPLETE!",
+        missionDoneSub: "All items for this supermarket are in your cart.",
+        newRun: "NEW SHOPPING",
+        nextStop: "▶ NEXT STOP",
+        unassignedWarn: "⚠ Aisle not assigned in catalog yet",
+        emptyList: "Shopping list is empty. Add items from catalog above.",
+        emptyCat: "No items in catalog. Create one above.",
+        emptyMarkets: "No supermarket configured.<br><br>Go to <strong>3. GRAPH</strong> to create one.",
+        noRooms: "No aisles in this supermarket.",
+        isolatedNode: "Isolated node (no links)",
+        linksBtn: "+ MANAGE LINKS",
+        configArt: "CONFIGURE ITEM POSITIONS",
+        unassignedOpt: "-- Unassigned --"
+      }
+    };
+
+    // ==========================================
+    // 1. STATE & ROBUST PERSISTENCE (MIGRATION SAFE)
+    // ==========================================
+    const STORAGE_KEY = 'krillcart_v7_state';
 
     const DEFAULT_STATE = {
       markets: [],
       articles: [],
       spesaList: [],
-      activeRunMarketId: null
+      activeRunMarketId: null,
+      language: 'it'
     };
 
     let state = loadState();
@@ -486,9 +617,19 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Merge sicuro con la struttura di default per evitare crash in caso di aggiornamenti
+          return {
+            markets: parsed.markets || [],
+            articles: parsed.articles || [],
+            spesaList: parsed.spesaList || [],
+            activeRunMarketId: parsed.activeRunMarketId || null,
+            language: parsed.language || 'it'
+          };
+        }
       } catch (e) {
-        console.error('Storage error', e);
+        console.error('Storage error, falling back to clean state', e);
       }
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
@@ -498,8 +639,52 @@
       renderAll();
     }
 
-    function formatMarketDisplay(market) {
-      return market.city ? `${market.name} — ${market.city}` : market.name;
+    function t(key) {
+      const lang = state.language || 'it';
+      return (DICT[lang] && DICT[lang][key]) || DICT['it'][key] || key;
+    }
+
+    function updateLanguageUI() {
+      document.getElementById('lbl-subtitle').textContent = t('subtitle');
+      document.getElementById('nav-run').textContent = t('navRun');
+      document.getElementById('nav-list').textContent = t('navList');
+      document.getElementById('nav-builder').textContent = t('navBuilder');
+      document.getElementById('lbl-market-sel').textContent = t('marketSel');
+      document.getElementById('leg-current').textContent = t('legCurrent');
+      document.getElementById('leg-path').textContent = t('legPath');
+      document.getElementById('leg-done').textContent = t('legDone');
+      document.getElementById('sub-spesa-btn').textContent = t('subSpesa');
+      document.getElementById('sub-catalog-btn').textContent = t('subCatalog');
+      document.getElementById('lbl-add-spesa').textContent = t('addSpesa');
+      document.getElementById('spesa-qty-input').placeholder = t('spesaPlaceholder');
+      document.getElementById('add-to-spesa-btn').textContent = t('btnAdd');
+      document.getElementById('lbl-cart-items').textContent = t('cartItems');
+      document.getElementById('clear-checked-btn').textContent = t('clearChecked');
+      document.getElementById('lbl-add-cat').textContent = t('addCat');
+      document.getElementById('new-catalog-name').placeholder = t('catPlaceholder');
+      document.getElementById('btn-create-art').textContent = t('btnCreate');
+      document.getElementById('lbl-cat-hint').textContent = t('catHint');
+      document.getElementById('lbl-all-arts').textContent = t('allArts');
+      document.getElementById('lbl-new-market').textContent = t('newMarket');
+      document.getElementById('market-name-input').placeholder = t('marketNamePlaceholder');
+      document.getElementById('market-city-input').placeholder = t('marketCityPlaceholder');
+      document.getElementById('lbl-manage-markets').textContent = t('manageMarkets');
+      document.getElementById('modal-btn-cancel').textContent = t('modalCancel');
+      document.getElementById('modal-btn-save').textContent = t('modalSave');
+      document.getElementById('art-modal-close').textContent = t('modalClose');
+      document.getElementById('set-title').textContent = t('setTitle');
+      document.getElementById('set-lang-lbl').textContent = t('setLang');
+      document.getElementById('set-backup-lbl').textContent = t('setBackup');
+      document.getElementById('btn-export').textContent = t('btnExport');
+      document.getElementById('btn-import').textContent = t('btnImport');
+      document.getElementById('set-backup-hint').textContent = t('setHint');
+      document.getElementById('set-btn-close').textContent = t('modalClose');
+      document.getElementById('language-select').value = state.language || 'it';
+    }
+
+    function changeLanguage(lang) {
+      state.language = lang;
+      saveState();
     }
 
     // ==========================================
@@ -594,6 +779,7 @@
     // 3. UI RENDERING
     // ==========================================
     function renderAll() {
+      updateLanguageUI();
       updateHeaderBadge();
       renderRunView();
       renderListView();
@@ -603,16 +789,20 @@
     function updateHeaderBadge() {
       const total = state.spesaList.length;
       const done = state.spesaList.filter(s => s.checked).length;
-      document.getElementById('header-progress').textContent = `${done}/${total} PRESI`;
+      // Il badge in alto ora è il pulsante impostazioni, lasciamo libera la UI
     }
 
     function getMarketNodeLabel(marketId, nodeId) {
-      if (!nodeId) return 'Reparto non assegnato';
+      if (!nodeId) return t('unassignedOpt');
       const m = state.markets.find(x => x.id === marketId);
       if (!m) return 'Reparto';
       const n = m.nodes.find(x => x.id === nodeId);
       if (!n) return 'Reparto';
       return n.desc ? `${n.name} [${n.desc}]` : n.name;
+    }
+
+    function formatMarketDisplay(market) {
+      return market.city ? `${market.name} — ${market.city}` : market.name;
     }
 
     function renderRunView() {
@@ -628,7 +818,7 @@
       const container = document.getElementById('run-content');
       if (state.markets.length === 0) {
         document.getElementById('graph-svg').innerHTML = '';
-        container.innerHTML = `<div class="empty-state">Nessun supermercato configurato.<br><br>Vai su <strong>3. GRAFO</strong> per crearne uno.</div>`;
+        container.innerHTML = `<div class="empty-state">${t('emptyMarkets')}</div>`;
         return;
       }
 
@@ -656,16 +846,16 @@
       });
 
       if (marketSpesa.length === 0) {
-        container.innerHTML = `<div class="empty-state">Nessun articolo in lista per ${escapeHtml(formatMarketDisplay(market))}.</div>`;
+        container.innerHTML = `<div class="empty-state">${t('emptyList')}</div>`;
         return;
       }
 
       if (uncheckedSpesa.length === 0) {
         container.innerHTML = `
           <div class="arcade-box highlight-cyan" style="text-align:center; padding:24px;">
-            <div class="pixel-font" style="color:var(--green); font-size:12px; margin-bottom:10px;">MISSIONE COMPLETATA!</div>
-            <div style="font-size:12px; color:var(--text-main); margin-bottom:16px;">Tutti gli articoli per questo supermercato sono nel carrello.</div>
-            <button class="btn btn-green" onclick="resetMarketChecks('${market.id}')">NUOVA SPESA</button>
+            <div class="pixel-font" style="color:var(--green); font-size:12px; margin-bottom:10px;">${t('missionDone')}</div>
+            <div style="font-size:12px; color:var(--text-main); margin-bottom:16px;">${t('missionDoneSub')}</div>
+            <button class="btn btn-green" onclick="resetMarketChecks('${market.id}')">${t('newRun')}</button>
           </div>
         `;
         return;
@@ -673,7 +863,7 @@
 
       let html = `
         <div class="current-stage-banner">
-          <div class="stage-kicker pixel-font">▶ PROSSIMA TAPPA</div>
+          <div class="stage-kicker pixel-font">${t('nextStop')}</div>
           <h2 class="stage-title">${escapeHtml(getMarketNodeLabel(market.id, currentTargetId))}</h2>
         </div>
         <div class="item-list">
@@ -693,7 +883,7 @@
             <div class="item-card ${isCurrent ? 'current-aisle' : ''}" onclick="toggleSpesaItem('${item.id}')">
               <div class="item-info">
                 <span class="item-name">${escapeHtml(name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
-                <span class="item-meta">${isCurrent ? '★ QUI ORA — ' : ''}${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
+                <span class="item-meta">${isCurrent ? '★ ' : ''}${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
               </div>
               <div class="check-box"></div>
             </div>
@@ -713,7 +903,7 @@
           <div class="item-card" onclick="toggleSpesaItem('${item.id}')" style="border-left: 4px solid var(--yellow);">
             <div class="item-info">
               <span class="item-name">${escapeHtml(name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
-              <span class="item-meta" style="color:var(--yellow);">⚠ Reparto non ancora assegnato nel catalogo</span>
+              <span class="item-meta" style="color:var(--yellow);">${t('unassignedWarn')}</span>
             </div>
             <div class="check-box"></div>
           </div>
@@ -847,15 +1037,14 @@
     function renderListView() {
       const marketSelect = document.getElementById('active-spesa-market');
       marketSelect.innerHTML = state.markets.map(m => `
-        <option value="${m.id}" ${state.activeRunMarketId === m.id ? 'selected' : ''}>Spesa presso: ${escapeHtml(formatMarketDisplay(m))}</option>
+        <option value="${m.id}" ${state.activeRunMarketId === m.id ? 'selected' : ''}>${escapeHtml(formatMarketDisplay(m))}</option>
       `).join('');
 
       updateAddArticleDropdown();
 
-      // Spesa List
       const listEl = document.getElementById('manage-list');
       if (state.spesaList.length === 0) {
-        listEl.innerHTML = `<div class="empty-state">La lista della spesa è vuota. Aggiungi articoli dal catalogo sopra.</div>`;
+        listEl.innerHTML = `<div class="empty-state">${t('emptyList')}</div>`;
       } else {
         listEl.innerHTML = state.spesaList.map(item => {
           const market = state.markets.find(m => m.id === item.marketId);
@@ -877,17 +1066,16 @@
         }).join('');
       }
 
-      // Catalogo (Solo nome, click apre il modale)
       const catalogEl = document.getElementById('catalog-articles-container');
       if (state.articles.length === 0) {
-        catalogEl.innerHTML = `<div class="empty-state">Nessun articolo nel catalogo. Creane uno sopra.</div>`;
+        catalogEl.innerHTML = `<div class="empty-state">${t('emptyCat')}</div>`;
         return;
       }
 
       catalogEl.innerHTML = state.articles.map(art => `
         <div class="catalog-item-card" onclick="openArticleModal('${art.id}')">
           <span style="font-weight:700; color:var(--cyan); font-size:14px;">${escapeHtml(art.name)}</span>
-          <span style="font-size:10px; color:var(--text-muted);">Configura posizioni &gt;</span>
+          <span style="font-size:10px; color:var(--text-muted);">&gt;</span>
         </div>
       `).join('');
     }
@@ -901,7 +1089,7 @@
       state.activeRunMarketId = marketId;
 
       if (state.articles.length === 0) {
-        articleSelect.innerHTML = `<option value="">Nessun articolo nel catalogo</option>`;
+        articleSelect.innerHTML = `<option value="">--</option>`;
         return;
       }
 
@@ -934,11 +1122,11 @@
       const art = state.articles.find(a => a.id === articleId);
       if (!art) return;
 
-      document.getElementById('article-modal-title').textContent = `POSIZIONI: ${art.name}`;
+      document.getElementById('article-modal-title').textContent = `${t('configArt')}: ${art.name}`;
 
       const bodyEl = document.getElementById('article-modal-body');
       if (state.markets.length === 0) {
-        bodyEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center;">Nessun supermercato configurato. Crea prima un supermercato nella sezione Grafo.</div>`;
+        bodyEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center;">${t('emptyMarkets')}</div>`;
       } else {
         bodyEl.innerHTML = state.markets.map(m => {
           const currentLocId = art.locations && art.locations[m.id] ? art.locations[m.id] : '';
@@ -946,7 +1134,7 @@
             <div style="background:var(--bg-deep); padding:10px; border:1px solid var(--border-dim); display:flex; flex-direction:column; gap:6px;">
               <span style="font-size:11px; color:var(--cyan); font-weight:700;">${escapeHtml(formatMarketDisplay(m))}</span>
               <select style="padding:6px; font-size:11px;" onchange="updateArticleLocationModal('${art.id}', '${m.id}', this.value)">
-                <option value="">-- Non assegnato --</option>
+                <option value="">${t('unassignedOpt')}</option>
                 ${m.nodes.map(n => `<option value="${n.id}" ${currentLocId === n.id ? 'selected' : ''}>${escapeHtml(n.name)}</option>`).join('')}
               </select>
             </div>
@@ -1010,17 +1198,17 @@
       saveState();
     }
 
-    document.getElementById('clear-checked-btn').addEventListener('click', () => {
+    function clearCheckedItems() {
       state.spesaList = state.spesaList.filter(s => !s.checked);
       saveState();
-    });
+    }
 
     // --- VIEW 3: BUILDER WITH LIVE GRAPH & CITY ---
     function renderBuilderView() {
       const builderSelect = document.getElementById('builder-market-select');
       if (state.markets.length === 0) {
-        builderSelect.innerHTML = `<option value="">Nessun supermercato</option>`;
-        document.getElementById('market-builder-area').innerHTML = `<div class="empty-state">Crea il tuo primo supermercato sopra.</div>`;
+        builderSelect.innerHTML = `<option value="">--</option>`;
+        document.getElementById('market-builder-area').innerHTML = `<div class="empty-state">${t('emptyMarkets')}</div>`;
         return;
       }
 
@@ -1056,10 +1244,10 @@
         <div class="arcade-box" style="background:var(--bg-deep);">
           <div class="section-label" style="font-size:8px;">+ AGGIUNGI CORSIA O REPARTO SPECIALE</div>
           <div class="input-row" style="margin-bottom:6px;">
-            <input type="text" id="new-node-name-${market.id}" placeholder="Nome (es. Corsia 1, Ortofrutta, Salumeria)" />
+            <input type="text" id="new-node-name-${market.id}" placeholder="Nome (es. Corsia 1, Ortofrutta...)" />
           </div>
           <div class="input-row" style="margin-bottom:0;">
-            <input type="text" id="new-node-desc-${market.id}" placeholder="Cartello / Categorie (es. Pasta, Olio, Tonno)" />
+            <input type="text" id="new-node-desc-${market.id}" placeholder="Cartello / Categorie (es. Pasta, Olio...)" />
             <button class="btn btn-pink btn-sm" onclick="addNodeToMarket('${market.id}')">AGGIUNGI</button>
           </div>
         </div>
@@ -1067,7 +1255,7 @@
       `;
 
       if (market.nodes.length === 0) {
-        html += `<div class="empty-state">Nessun reparto in questo supermercato.</div>`;
+        html += `<div class="empty-state">${t('noRooms')}</div>`;
       } else {
         market.nodes.forEach(node => {
           const connectedIds = market.edges
@@ -1083,7 +1271,7 @@
               ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
               <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
               <div class="edge-tags">
-                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">Nodo isolato (nessun collegamento)</span>` : ''}
+                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
                 ${connectedIds.map(targetId => `
                   <span class="edge-tag">
                     ${escapeHtml(getMarketNodeLabel(market.id, targetId).split(' [')[0])}
@@ -1092,7 +1280,7 @@
                 `).join('')}
               </div>
               <div style="margin-top:10px;">
-                <button class="btn btn-sm" onclick="openConnectModal('${market.id}', '${node.id}')">+ GESTISCI COLLEGAMENTI</button>
+                <button class="btn btn-sm" onclick="openConnectModal('${market.id}', '${node.id}')">${t('linksBtn')}</button>
               </div>
             </div>
           `;
@@ -1104,7 +1292,7 @@
     }
 
     // ==========================================
-    // 4. CUSTOM MODAL LOGIC FOR EDGES
+    // 4. MODALS (EDGES, SETTINGS)
     // ==========================================
     function openConnectModal(marketId, sourceNodeId) {
       currentModalContext = { marketId, sourceNodeId };
@@ -1122,7 +1310,7 @@
       const otherNodes = market.nodes.filter(n => n.id !== sourceNodeId);
 
       if (otherNodes.length === 0) {
-        checklistArea.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">Nessun altro reparto disponibile.</div>`;
+        checklistArea.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">--</div>`;
       } else {
         checklistArea.innerHTML = otherNodes.map(n => {
           const isChecked = connectedIds.includes(n.id);
@@ -1163,10 +1351,53 @@
       saveState();
     }
 
+    function openSettingsModal() {
+      document.getElementById('settings-modal').classList.add('active');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('active');
+    }
+
     // ==========================================
-    // 5. MARKET & NODE ACTIONS
+    // 5. BACKUP JSON (EXPORT / IMPORT)
     // ==========================================
-    document.getElementById('add-market-btn').addEventListener('click', () => {
+    function exportJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `krillcart_backup_${Date.now()}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    function importJSON(event) {
+      const fileReader = new FileReader();
+      if (event.target.files[0]) {
+        fileReader.readAsText(event.target.files[0], "UTF-8");
+        fileReader.onload = (e) => {
+          try {
+            const imported = JSON.parse(e.target.result);
+            if (imported && Array.isArray(imported.markets) && Array.isArray(imported.articles)) {
+              state = imported;
+              saveState();
+              closeSettingsModal();
+              alert("Backup importato con successo!");
+            } else {
+              alert("File JSON non valido.");
+            }
+          } catch (err) {
+            alert("Errore nella lettura del file JSON.");
+          }
+        };
+      }
+    }
+
+    // ==========================================
+    // 6. MARKET & NODE ACTIONS
+    // ==========================================
+    function createNewMarket() {
       const nameInput = document.getElementById('market-name-input');
       const cityInput = document.getElementById('market-city-input');
       const name = nameInput.value.trim();
@@ -1197,7 +1428,7 @@
         builderSelect.value = newMarketId;
         renderBuilderView();
       }
-    });
+    }
 
     function deleteMarket(marketId) {
       state.markets = state.markets.filter(m => m.id !== marketId);
