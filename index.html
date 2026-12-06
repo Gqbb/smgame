@@ -207,7 +207,7 @@
     .custom-picker-trigger:hover { border-color: var(--cyan); }
 
     .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 16px; position: relative; overflow: hidden; }
-    .map-viewport svg { width: 100%; height: 220px; display: block; }
+    .map-viewport svg { width: 100%; height: 240px; display: block; }
     .map-legend { display: flex; justify-content: space-around; padding: 8px; border-top: 1px solid var(--border-dim); font-size: 10px; color: var(--text-muted); background: var(--bg-panel); }
     .legend-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
 
@@ -221,7 +221,7 @@
     .stage-title { font-size: 15px; color: #fff; margin: 0; }
 
     .item-list { display: flex; flex-direction: column; gap: 8px; }
-    .item-card, .catalog-item-card {
+    .item-card, .catalog-item-card, .market-card-item {
       background: var(--bg-card);
       border: 1px solid var(--border-dim);
       padding: 14px;
@@ -230,7 +230,9 @@
       align-items: center;
       cursor: pointer;
     }
-    .catalog-item-card:hover { border-color: var(--cyan); }
+    .catalog-item-card:hover, .market-card-item:hover { border-color: var(--cyan); }
+    .market-card-item { margin-bottom: 10px; flex-direction: column; align-items: flex-start; gap: 8px; }
+    
     .item-card.current-aisle { border-left: 4px solid var(--pink); }
     .item-card.checked { opacity: 0.42; border-color: var(--border-dim); background: var(--bg-deep); }
     .item-card.checked .item-name { text-decoration: line-through; color: var(--text-muted); }
@@ -362,7 +364,7 @@
       </div>
 
       <div class="map-viewport">
-        <svg id="graph-svg" viewBox="0 0 400 220"></svg>
+        <svg id="graph-svg" viewBox="0 0 400 240"></svg>
         <div class="map-legend">
           <span><i class="legend-dot" style="background:var(--pink)"></i><span id="leg-current">TAPPA</span></span>
           <span><i class="legend-dot" style="background:var(--cyan)"></i><span id="leg-path">PERCORSO</span></span>
@@ -441,30 +443,32 @@
 
     <!-- VIEW 3: MULTI-MARKET GRAPH BUILDER -->
     <section id="view-builder" class="view">
-      <div class="arcade-box highlight-pink">
-        <div class="section-label pixel-font">
-          <span id="lbl-new-market">+ NUOVO SUPERMERCATO</span>
+      <div id="builder-dashboard-view">
+        <div class="arcade-box highlight-pink">
+          <div class="section-label pixel-font">
+            <span id="lbl-new-market">+ NUOVO SUPERMERCATO</span>
+          </div>
+          <div class="input-row" style="margin-bottom:6px;">
+            <input type="text" id="market-name-input" placeholder="Nome" />
+          </div>
+          <div class="input-row" style="margin-bottom:0;">
+            <input type="text" id="market-city-input" placeholder="Città / Luogo" />
+            <button class="btn btn-pink" id="add-market-btn" onclick="createNewMarket()">CREA</button>
+          </div>
         </div>
-        <div class="input-row" style="margin-bottom:6px;">
-          <input type="text" id="market-name-input" placeholder="Nome" />
-        </div>
-        <div class="input-row" style="margin-bottom:0;">
-          <input type="text" id="market-city-input" placeholder="Città / Luogo" />
-          <button class="btn btn-pink" id="add-market-btn" onclick="createNewMarket()">CREA</button>
+
+        <div class="arcade-box">
+          <div class="section-label pixel-font">
+            <span>SUPERMERCATI REGISTRATI (CLICCA PER MODIFICARE)</span>
+          </div>
+          <div id="market-cards-list"></div>
         </div>
       </div>
 
-      <div class="arcade-box">
-        <div class="section-label pixel-font">
-          <span id="lbl-manage-markets">GESTISCI SUPERMERCATI E REPARTI</span>
+      <div id="builder-editor-view" style="display:none;">
+        <div style="margin-bottom:12px;">
+          <button class="btn btn-sm" onclick="closeMarketEditor()">← TORNA ALLA LISTA</button>
         </div>
-        <div class="input-row" style="margin-bottom:14px;">
-          <button class="custom-picker-trigger" id="builder-market-trigger" onclick="openMarketPickerModal('builder')">
-            <span id="builder-market-name-label">Seleziona supermercato...</span>
-            <span>▼</span>
-          </button>
-        </div>
-
         <div id="market-builder-area"></div>
       </div>
     </section>
@@ -498,6 +502,18 @@
       <div class="modal-title pixel-font" id="picker-modal-title">SELEZIONA</div>
       <div class="modal-checklist" id="picker-modal-list" style="max-height:280px;"></div>
       <button class="btn btn-pink" style="width:100%;" onclick="closePickerModal()" id="picker-btn-close">CHIUDI</button>
+    </div>
+  </div>
+
+  <!-- SORT NODES MODAL -->
+  <div class="modal-overlay" id="sort-nodes-modal">
+    <div class="modal-box">
+      <div class="modal-title pixel-font">ORDINA REPARTI</div>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+        <button class="btn" onclick="sortMarketNodes('alpha')">AZ — Ordine Alfabetico</button>
+        <button class="btn" onclick="sortMarketNodes('default')">↻ Ordine Personalizzato (Default)</button>
+      </div>
+      <button class="btn btn-pink" style="width:100%;" onclick="closeSortModal()">CHIUDI</button>
     </div>
   </div>
 
@@ -596,7 +612,7 @@
         unassignedWarn: "⚠ Articolo non associato ad alcun reparto in questo supermercato",
         emptyList: "La lista della spesa è vuota. Aggiungi articoli sopra.",
         emptyCat: "Nessun articolo nel catalogo. Creane uno sopra.",
-        emptyMarkets: "Nessun supermercato configurato.<br><br>Vai su <strong>3. GRAFO</strong> per crearne uno.",
+        emptyMarkets: "Nessun supermercato configurato.<br><br>Crea il tuo primo supermercato sopra.",
         noRooms: "Nessun reparto in questo supermercato.",
         isolatedNode: "Nodo isolato (nessun collegamento)",
         linksBtn: "+ GESTISCI COLLEGAMENTI",
@@ -652,7 +668,7 @@
         unassignedWarn: "⚠ Item not assigned to any aisle in this supermarket",
         emptyList: "Shopping list is empty. Add items above.",
         emptyCat: "No items in catalog. Create one above.",
-        emptyMarkets: "No supermarket configured.<br><br>Go to <strong>3. GRAPH</strong> to create one.",
+        emptyMarkets: "No supermarket configured.<br><br>Create your first supermarket above.",
         noRooms: "No aisles in this supermarket.",
         isolatedNode: "Isolated node (no links)",
         linksBtn: "+ MANAGE LINKS",
@@ -670,13 +686,14 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v10_state';
+    const STORAGE_KEY = 'krillcart_v11_state';
 
     const DEFAULT_STATE = {
       markets: [],
       articles: [],
       spesaList: [],
       activeRunMarketId: null,
+      activeEditorMarketId: null,
       language: 'it'
     };
 
@@ -688,7 +705,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v9_state') || localStorage.getItem('krillcart_v8_state') || localStorage.getItem('krillcart_v7_state') || localStorage.getItem('krillcart_v6_state');
+          raw = localStorage.getItem('krillcart_v10_state') || localStorage.getItem('krillcart_v9_state') || localStorage.getItem('krillcart_v8_state') || localStorage.getItem('krillcart_v7_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -697,6 +714,7 @@
             articles: parsed.articles || [],
             spesaList: parsed.spesaList || [],
             activeRunMarketId: parsed.activeRunMarketId || null,
+            activeEditorMarketId: null,
             language: parsed.language || 'it'
           };
         }
@@ -742,7 +760,6 @@
       document.getElementById('lbl-new-market').textContent = t('newMarket');
       document.getElementById('market-name-input').placeholder = t('marketNamePlaceholder');
       document.getElementById('market-city-input').placeholder = t('marketCityPlaceholder');
-      document.getElementById('lbl-manage-markets').textContent = t('manageMarkets');
       document.getElementById('modal-btn-cancel').textContent = t('modalCancel');
       document.getElementById('modal-btn-save').textContent = t('modalSave');
       document.getElementById('art-modal-close').textContent = t('modalClose');
@@ -1018,9 +1035,9 @@
       let svgHtml = '';
 
       for (let x = 20; x < 400; x += 20) {
-        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="220" stroke="#0e1729" stroke-width="1"/>`;
+        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="240" stroke="#0e1729" stroke-width="1"/>`;
       }
-      for (let y = 20; y < 220; y += 20) {
+      for (let y = 20; y < 240; y += 20) {
         svgHtml += `<line x1="0" y1="${y}" x2="400" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
       }
 
@@ -1048,16 +1065,16 @@
         const isConnected = market.edges.some(([a, b]) => a === node.id || b === node.id);
         let fill = '#0f172a';
         let stroke = '#475569';
-        let r = 7;
+        let r = 6;
         let labelColor = '#94a3b8';
 
         if (builderMode) {
           if (node.fixed === 'start' || node.fixed === 'end') {
-            fill = '#fb7185'; stroke = '#fff'; r = 8; labelColor = '#fb7185';
+            fill = '#fb7185'; stroke = '#fff'; r = 7; labelColor = '#fb7185';
           } else if (isConnected) {
-            fill = '#22d3ee'; stroke = '#090e1a'; r = 8; labelColor = '#22d3ee';
+            fill = '#22d3ee'; stroke = '#090e1a'; r = 7; labelColor = '#22d3ee';
           } else {
-            fill = '#0f172a'; stroke = '#facc15'; r = 8; labelColor = '#facc15';
+            fill = '#0f172a'; stroke = '#facc15'; r = 7; labelColor = '#facc15';
           }
         } else {
           const isCurrent = node.id === currentTargetId;
@@ -1069,17 +1086,17 @@
           });
 
           if (isCurrent) {
-            fill = '#fb7185'; stroke = '#fff'; r = 10; labelColor = '#fb7185';
-            svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="16" fill="rgba(251,113,133,0.22)"/>`;
+            fill = '#fb7185'; stroke = '#fff'; r = 9; labelColor = '#fb7185';
+            svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="14" fill="rgba(251,113,133,0.22)"/>`;
           } else if (isTarget && hasRemainingItems) {
-            fill = '#22d3ee'; stroke = '#090e1a'; r = 8;
+            fill = '#22d3ee'; stroke = '#090e1a'; r = 7;
           } else if (isTarget && !hasRemainingItems) {
-            fill = '#34d399'; stroke = '#090e1a'; r = 8;
+            fill = '#34d399'; stroke = '#090e1a'; r = 7;
           }
         }
 
         svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        svgHtml += `<text x="${node.x}" y="${node.y - 12}" text-anchor="middle" fill="${labelColor}" font-size="9" font-family="JetBrains Mono" font-weight="bold">${escapeHtml(node.name)}</text>`;
+        svgHtml += `<text x="${node.x}" y="${node.y - 10}" text-anchor="middle" fill="${labelColor}" font-size="8" font-family="JetBrains Mono" font-weight="bold">${escapeHtml(node.name)}</text>`;
       });
 
       svgEl.innerHTML = svgHtml;
@@ -1255,99 +1272,81 @@
       saveState();
     }
 
-    // --- CATALOG PICKER MODAL WITH SEARCH & QTY / UNIT ---
-    function openCatalogPickerModal() {
-      document.getElementById('catalog-search-input').value = '';
-      renderCatalogPickerList();
-      document.getElementById('catalog-picker-modal').classList.add('active');
+    // --- VIEW 3: FULLSCREEN GRAPH BUILDER & DASHBOARD ---
+    function openMarketEditor(marketId) {
+      state.activeEditorMarketId = marketId;
+      document.getElementById('builder-dashboard-view').style.display = 'none';
+      document.getElementById('builder-editor-view').style.display = 'block';
+      renderBuilderEditor();
     }
 
-    function closeCatalogPickerModal() {
-      document.getElementById('catalog-picker-modal').classList.remove('active');
+    function closeMarketEditor() {
+      state.activeEditorMarketId = null;
+      document.getElementById('builder-editor-view').style.display = 'none';
+      document.getElementById('builder-dashboard-view').style.display = 'block';
+      renderBuilderDashboard();
     }
 
-    function renderCatalogPickerList() {
-      const query = document.getElementById('catalog-search-input').value.toLowerCase().trim();
-      const listEl = document.getElementById('catalog-picker-list');
+    function renderBuilderView() {
+      if (state.activeEditorMarketId && state.markets.some(m => m.id === state.activeEditorMarketId)) {
+        document.getElementById('builder-dashboard-view').style.display = 'none';
+        document.getElementById('builder-editor-view').style.display = 'block';
+        renderBuilderEditor();
+      } else {
+        document.getElementById('builder-editor-view').style.display = 'none';
+        document.getElementById('builder-dashboard-view').style.display = 'block';
+        renderBuilderDashboard();
+      }
+    }
 
-      const filtered = state.articles.filter(art => art.name.toLowerCase().includes(query));
-
-      if (filtered.length === 0) {
-        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">${t('noArticlesAvailable')}</div>`;
+    function renderBuilderDashboard() {
+      const cardsListEl = document.getElementById('market-cards-list');
+      if (state.markets.length === 0) {
+        cardsListEl.innerHTML = `<div class="empty-state">${t('emptyMarkets')}</div>`;
         return;
       }
 
-      listEl.innerHTML = filtered.map(art => `
-        <div class="modal-picker-item" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span style="font-weight:700; color:var(--cyan); font-size:13px; flex:2;">${escapeHtml(art.name)}</span>
-          <input type="text" id="picker-qty-${art.id}" placeholder="Q.tà" style="width:70px; padding:6px; font-size:11px;" />
-          <select id="picker-unit-${art.id}" style="width:75px; padding:6px; font-size:11px;">
-            <option value="pz">pz</option>
-            <option value="kg">kg</option>
-            <option value="g">g</option>
-            <option value="L">L</option>
-            <option value="ml">ml</option>
-            <option value="conf">conf</option>
-            <option value="bott">bott</option>
-            <option value="lattina">lattina</option>
-          </select>
-        </div>
-      `).join('');
+      cardsListEl.innerHTML = state.markets.map(m => {
+        const nodesCount = m.nodes.length;
+        const edgesCount = m.edges.length;
+        return `
+          <div class="market-card-item" onclick="openMarketEditor('${m.id}')">
+            <div style="width:100%; display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <div style="font-weight:700; color:var(--cyan); font-size:14px;">${escapeHtml(m.name)}</div>
+                ${m.city ? `<div style="font-size:11px; color:var(--yellow); margin-top:2px;">📍 ${escapeHtml(m.city)}</div>` : ''}
+              </div>
+              <span style="font-size:11px; color:var(--text-muted);">Modifica &gt;</span>
+            </div>
+            <div style="display:flex; gap:16px; font-size:10px; color:var(--text-muted); border-top:1px solid var(--border-dim); width:100%; padding-top:8px; margin-top:4px;">
+              <span>Reparti/Nodi: <strong style="color:var(--text-main);">${nodesCount}</strong></span>
+              <span>Collegamenti/Rami: <strong style="color:var(--text-main);">${edgesCount}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
-    function confirmCatalogPickerSelection() {
-      state.articles.forEach(art => {
-        const qtyInput = document.getElementById(`picker-qty-${art.id}`);
-        const unitSelect = document.getElementById(`picker-unit-${art.id}`);
-        if (qtyInput && qtyInput.value.trim() !== '') {
-          const rawQty = qtyInput.value.trim();
-          const qty = `${rawQty} ${unitSelect.value}`;
-          state.spesaList.push({
-            id: 'spesa_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-            articleId: art.id,
-            qty,
-            checked: false
-          });
-        }
-      });
-
-      closeCatalogPickerModal();
-      saveState();
-    }
-
-    // --- VIEW 3: BUILDER WITH LIVE GRAPH & CITY ---
-    function renderBuilderView() {
-      const activeMarket = state.markets.find(m => m.id === (state.activeBuilderMarketId || (state.markets[0] ? state.markets[0].id : null)));
-      if (activeMarket && !state.activeBuilderMarketId) {
-        state.activeBuilderMarketId = activeMarket.id;
-      }
-
-      const builderMarketLabelEl = document.getElementById('builder-market-name-label');
-      if (activeMarket) {
-        builderMarketLabelEl.textContent = formatMarketDisplay(activeMarket);
-      } else {
-        builderMarketLabelEl.textContent = t('selectMarketPrompt');
-      }
-
-      const market = activeMarket;
+    function renderBuilderEditor() {
+      const market = state.markets.find(m => m.id === state.activeEditorMarketId);
       const areaEl = document.getElementById('market-builder-area');
 
-      if (!market || state.markets.length === 0) {
-        areaEl.innerHTML = `<div class="empty-state">${t('emptyMarkets')}</div>`;
+      if (!market) {
+        closeMarketEditor();
         return;
       }
 
       let html = `
         <div class="market-header" style="margin-bottom:14px;">
           <div>
-            <div class="market-title" style="font-size:14px; color:var(--pink);">CONFIGURA: ${escapeHtml(market.name)}</div>
+            <div class="market-title" style="font-size:15px; color:var(--pink);">CONFIGURA: ${escapeHtml(market.name)}</div>
             ${market.city ? `<div class="market-city-tag">📍 ${escapeHtml(market.city)}</div>` : ''}
           </div>
           <button class="btn btn-pink btn-sm" onclick="deleteMarket('${market.id}')">ELIMINA</button>
         </div>
 
         <div class="map-viewport">
-          <svg id="builder-graph-svg" viewBox="0 0 400 220"></svg>
+          <svg id="builder-graph-svg" viewBox="0 0 400 240"></svg>
           <div class="map-legend">
             <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
             <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
@@ -1358,14 +1357,18 @@
         <div class="arcade-box" style="background:var(--bg-deep);">
           <div class="section-label" style="font-size:8px;">+ AGGIUNGI CORSIA O REPARTO SPECIALE</div>
           <div class="input-row" style="margin-bottom:6px;">
-            <input type="text" id="new-node-name-${market.id}" placeholder="Nome (es. Corsia 1, Ortofrutta...)" />
+            <input type="text" id="new-node-name-${market.id}" placeholder="Nome" />
           </div>
           <div class="input-row" style="margin-bottom:0;">
-            <input type="text" id="new-node-desc-${market.id}" placeholder="Cartello / Categorie (es. Pasta, Olio...)" />
+            <input type="text" id="new-node-desc-${market.id}" placeholder="Cartello / Categorie" />
             <button class="btn btn-pink btn-sm" onclick="addNodeToMarket('${market.id}')">AGGIUNGI</button>
           </div>
         </div>
-        <div class="section-label pixel-font" style="margin-top:16px;">STRUTTURA & COLLEGAMENTI</div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; margin-bottom:12px;">
+          <div class="section-label pixel-font" style="margin:0;">STRUTTURA & COLLEGAMENTI</div>
+          <button class="btn btn-sm" onclick="openSortModal()">AZ ORDINA</button>
+        </div>
       `;
 
       if (market.nodes.length === 0) {
@@ -1379,10 +1382,12 @@
           html += `
             <div class="node-card">
               <div class="node-header">
-                <span class="node-title">${escapeHtml(node.name)} ${node.fixed ? '(' + node.fixed.toUpperCase() + ')' : ''}</span>
-                <button class="btn btn-pink btn-sm" onclick="deleteNodeFromMarket('${market.id}', '${node.id}')">ELIMINA</button>
+                <input type="text" value="${escapeHtml(node.name)}" onchange="updateNodeProp('${market.id}', '${node.id}', 'name', this.value)" style="font-weight:700; color:var(--cyan); font-size:13px; padding:4px 8px; flex:1; background:var(--bg-deep);" />
+                ${node.fixed ? `<span style="font-size:10px; color:var(--pink); padding:4px;">(${node.fixed.toUpperCase()})</span>` : `<button class="btn btn-pink btn-sm" onclick="deleteNodeFromMarket('${market.id}', '${node.id}')">ELIMINA</button>`}
               </div>
-              ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
+              <div style="margin-top:6px; margin-bottom:8px;">
+                <input type="text" value="${escapeHtml(node.desc || '')}" placeholder="Cartello vuoto..." onchange="updateNodeProp('${market.id}', '${node.id}', 'desc', this.value)" style="font-size:11px; color:var(--yellow); padding:4px 8px; background:var(--bg-deep);" />
+              </div>
               <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
               <div class="edge-tags">
                 ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
@@ -1406,7 +1411,7 @@
     }
 
     // ==========================================
-    // 4. CUSTOM MODALS (EDGES, PICKERS, SETTINGS)
+    // 4. CUSTOM MODALS (EDGES, PICKERS, SORT, SETTINGS)
     // ==========================================
     function openMarketPickerModal(context) {
       const listEl = document.getElementById('picker-modal-list');
@@ -1430,8 +1435,6 @@
     function selectMarketFromPicker(marketId, context) {
       if (context === 'run') {
         state.activeRunMarketId = marketId;
-      } else if (context === 'builder') {
-        state.activeBuilderMarketId = marketId;
       }
       closePickerModal();
       saveState();
@@ -1439,6 +1442,40 @@
 
     function closePickerModal() {
       document.getElementById('picker-modal').classList.remove('active');
+    }
+
+    function openSortModal() {
+      document.getElementById('sort-nodes-modal').classList.add('active');
+    }
+
+    function closeSortModal() {
+      document.getElementById('sort-nodes-modal').classList.remove('active');
+    }
+
+    function sortMarketNodes(mode) {
+      const market = state.markets.find(m => m.id === state.activeEditorMarketId);
+      if (!market) return;
+
+      if (mode === 'alpha') {
+        market.nodes.sort((a, b) => {
+          if (a.fixed) return -1;
+          if (b.fixed) return 1;
+          return a.name.localeCompare(b.name);
+        });
+      }
+
+      closeSortModal();
+      saveState();
+    }
+
+    function updateNodeProp(marketId, nodeId, prop, val) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market) return;
+      const node = market.nodes.find(n => n.id === nodeId);
+      if (node) {
+        node[prop] = val.trim();
+        saveState();
+      }
     }
 
     function openConnectModal(marketId, sourceNodeId) {
@@ -1556,8 +1593,8 @@
       const endId = 'node_end_' + (Date.now() + 1);
 
       const defaultNodes = [
-        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 50, y: 185, fixed: 'start' },
-        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 340, y: 185, fixed: 'end' }
+        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 50, y: 195, fixed: 'start' },
+        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 340, y: 195, fixed: 'end' }
       ];
 
       const defaultEdges = [[startId, endId]];
@@ -1571,10 +1608,10 @@
       });
 
       if (!state.activeRunMarketId) state.activeRunMarketId = newMarketId;
-      state.activeBuilderMarketId = newMarketId;
       nameInput.value = '';
       cityInput.value = '';
       saveState();
+      openMarketEditor(newMarketId);
     }
 
     function deleteMarket(marketId) {
@@ -1586,9 +1623,7 @@
       if (state.activeRunMarketId === marketId) {
         state.activeRunMarketId = state.markets.length > 0 ? state.markets[0].id : null;
       }
-      if (state.activeBuilderMarketId === marketId) {
-        state.activeBuilderMarketId = state.markets.length > 0 ? state.markets[0].id : null;
-      }
+      closeMarketEditor();
       saveState();
     }
 
@@ -1608,7 +1643,7 @@
       const col = customCount % cols;
       const row = Math.floor(customCount / cols);
       const x = 65 + col * 90;
-      const y = 45 + (row * 50) % 115;
+      const y = 45 + (row * 50) % 130;
 
       const newNode = {
         id: 'node_' + Date.now(),
@@ -1653,6 +1688,9 @@
         document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById(`view-${btn.dataset.tab}`).classList.add('active');
+        if (btn.dataset.tab === 'builder') {
+          renderBuilderView();
+        }
       });
     });
 
