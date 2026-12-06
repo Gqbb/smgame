@@ -223,7 +223,7 @@
     .custom-picker-trigger:hover { border-color: var(--cyan); }
 
     .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 16px; position: relative; overflow: hidden; }
-    .map-viewport svg { width: 100%; height: 300px; display: block; }
+    .map-viewport svg { width: 100%; height: 340px; display: block; }
     .map-legend { display: flex; justify-content: space-around; padding: 8px; border-top: 1px solid var(--border-dim); font-size: 10px; color: var(--text-muted); background: var(--bg-panel); }
     .legend-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
 
@@ -271,6 +271,10 @@
       padding: 12px;
       margin-bottom: 10px;
       cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
     }
     .node-card:hover { border-color: var(--cyan); }
     .node-header, .market-header {
@@ -382,7 +386,7 @@
       </div>
 
       <div class="map-viewport">
-        <svg id="graph-svg" viewBox="0 0 500 320"></svg>
+        <svg id="graph-svg" viewBox="0 0 540 360"></svg>
         <div class="map-legend">
           <span><i class="legend-dot" style="background:var(--pink)"></i><span id="leg-current">TAPPA</span></span>
           <span><i class="legend-dot" style="background:var(--cyan)"></i><span id="leg-path">PERCORSO</span></span>
@@ -548,9 +552,18 @@
       <div class="modal-title pixel-font">ORDINA REPARTI</div>
       <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
         <button class="btn" onclick="sortMarketNodes('alpha')">AZ — Ordine Alfabetico</button>
-        <button class="btn" onclick="sortMarketNodes('default')">↻ Ordine Personalizzato (Default)</button>
+        <button class="btn" onclick="openCustomSortView()">Ordine Personalizzato (Sposta su/giù)</button>
       </div>
       <button class="btn btn-pink" style="width:100%;" onclick="closeSortModal()">CHIUDI</button>
+    </div>
+  </div>
+
+  <!-- CUSTOM SORT REORDER MODAL -->
+  <div class="modal-overlay" id="custom-sort-modal">
+    <div class="modal-box">
+      <div class="modal-title pixel-font">ORDINE PERSONALIZZATO</div>
+      <div class="modal-checklist" id="custom-sort-list" style="max-height:300px;"></div>
+      <button class="btn btn-green" style="width:100%;" onclick="closeCustomSortModal()">FATTO</button>
     </div>
   </div>
 
@@ -723,7 +736,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v12_state';
+    const STORAGE_KEY = 'krillcart_v13_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -743,7 +756,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v11_state') || localStorage.getItem('krillcart_v10_state') || localStorage.getItem('krillcart_v9_state') || localStorage.getItem('krillcart_v8_state');
+          raw = localStorage.getItem('krillcart_v12_state') || localStorage.getItem('krillcart_v11_state') || localStorage.getItem('krillcart_v10_state') || localStorage.getItem('krillcart_v9_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -820,7 +833,7 @@
     }
 
     // ==========================================
-    // 2. PATHFINDING ENGINE
+    // 2. PATHFINDING & RADAR LAYOUT ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -832,6 +845,28 @@
         }
       });
       return adj;
+    }
+
+    function updateMarketNodeCoordinates(market) {
+      const cx = 270;
+      const cy = 180;
+      const radius = 130;
+
+      const fixedNodes = market.nodes.filter(n => n.fixed);
+      const customNodes = market.nodes.filter(n => !n.fixed);
+
+      const startNode = fixedNodes.find(n => n.fixed === 'start');
+      const endNode = fixedNodes.find(n => n.fixed === 'end');
+
+      if (startNode) { startNode.x = 80; startNode.y = cy; }
+      if (endNode) { endNode.x = 460; endNode.y = cy; }
+
+      const total = customNodes.length;
+      customNodes.forEach((node, idx) => {
+        const angle = (idx / (total || 1)) * 2 * Math.PI - Math.PI / 2;
+        node.x = Math.round(cx + radius * Math.cos(angle));
+        node.y = Math.round(cy + (radius * 0.85) * Math.sin(angle));
+      });
     }
 
     function bfsShortestPath(startId, endId, adj) {
@@ -857,6 +892,7 @@
       const market = state.markets.find(m => m.id === marketId);
       if (!market || market.nodes.length === 0) return { orderedTargetNodes: [], fullWalkPath: [] };
 
+      updateMarketNodeCoordinates(market);
       const adj = getMarketAdjacency(market);
       const startNode = market.nodes.find(n => n.fixed === 'start') || market.nodes[0];
       const endNode = market.nodes.find(n => n.fixed === 'end') || market.nodes[market.nodes.length - 1];
@@ -1062,6 +1098,7 @@
 
     function renderSvgMap(svgEl, market, opts = {}) {
       if (!svgEl || !market) return;
+      updateMarketNodeCoordinates(market);
       const {
         fullWalkPath = [],
         orderedTargetNodes = [],
@@ -1072,11 +1109,11 @@
 
       let svgHtml = '';
 
-      for (let x = 30; x < 500; x += 30) {
-        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="320" stroke="#0e1729" stroke-width="1"/>`;
+      for (let x = 40; x < 540; x += 40) {
+        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="360" stroke="#0e1729" stroke-width="1"/>`;
       }
-      for (let y = 30; y < 320; y += 30) {
-        svgHtml += `<line x1="0" y1="${y}" x2="500" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
+      for (let y = 40; y < 360; y += 40) {
+        svgHtml += `<line x1="0" y1="${y}" x2="540" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
       }
 
       market.edges.forEach(([aId, bId]) => {
@@ -1103,16 +1140,16 @@
         const isConnected = market.edges.some(([a, b]) => a === node.id || b === node.id);
         let fill = '#0f172a';
         let stroke = '#475569';
-        let r = 7;
+        let r = 8;
         let labelColor = '#94a3b8';
 
         if (builderMode) {
           if (node.fixed === 'start' || node.fixed === 'end') {
-            fill = '#fb7185'; stroke = '#fff'; r = 9; labelColor = '#fb7185';
+            fill = '#fb7185'; stroke = '#fff'; r = 10; labelColor = '#fb7185';
           } else if (isConnected) {
-            fill = '#22d3ee'; stroke = '#090e1a'; r = 8; labelColor = '#22d3ee';
+            fill = '#22d3ee'; stroke = '#090e1a'; r = 9; labelColor = '#22d3ee';
           } else {
-            fill = '#0f172a'; stroke = '#facc15'; r = 8; labelColor = '#facc15';
+            fill = '#0f172a'; stroke = '#facc15'; r = 9; labelColor = '#facc15';
           }
         } else {
           const isCurrent = node.id === currentTargetId;
@@ -1124,17 +1161,17 @@
           });
 
           if (isCurrent) {
-            fill = '#fb7185'; stroke = '#fff'; r = 11; labelColor = '#fb7185';
-            svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="18" fill="rgba(251,113,133,0.22)"/>`;
+            fill = '#fb7185'; stroke = '#fff'; r = 12; labelColor = '#fb7185';
+            svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="20" fill="rgba(251,113,133,0.22)"/>`;
           } else if (isTarget && hasRemainingItems) {
-            fill = '#22d3ee'; stroke = '#090e1a'; r = 9;
+            fill = '#22d3ee'; stroke = '#090e1a'; r = 10;
           } else if (isTarget && !hasRemainingItems) {
-            fill = '#34d399'; stroke = '#090e1a'; r = 9;
+            fill = '#34d399'; stroke = '#090e1a'; r = 10;
           }
         }
 
         svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        svgHtml += `<text x="${node.x}" y="${node.y - 14}" text-anchor="middle" fill="${labelColor}" font-size="9" font-family="JetBrains Mono" font-weight="bold">${escapeHtml(node.name)}</text>`;
+        svgHtml += `<text x="${node.x}" y="${node.y - 15}" text-anchor="middle" fill="${labelColor}" font-size="9" font-family="JetBrains Mono" font-weight="bold">${escapeHtml(node.name)}</text>`;
       });
 
       svgEl.innerHTML = svgHtml;
@@ -1374,6 +1411,8 @@
         return;
       }
 
+      updateMarketNodeCoordinates(market);
+
       let html = `
         <div class="market-header" style="margin-bottom:14px;">
           <div>
@@ -1384,7 +1423,7 @@
         </div>
 
         <div class="map-viewport">
-          <svg id="builder-graph-svg" viewBox="0 0 500 320"></svg>
+          <svg id="builder-graph-svg" viewBox="0 0 540 360"></svg>
           <div class="map-legend">
             <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
             <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
@@ -1405,7 +1444,7 @@
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; margin-bottom:12px;">
           <div class="section-label pixel-font" style="margin:0;">STRUTTURA & COLLEGAMENTI</div>
-          <button class="btn btn-sm" onclick="openSortModal()">AZ ORDINA</button>
+          <button class="btn btn-sm" onclick="openSortModal()">ORDINA</button>
         </div>
       `;
 
@@ -1419,23 +1458,26 @@
 
           html += `
             <div class="node-card" onclick="openEditNodeModal('${market.id}', '${node.id}')">
-              <div class="node-header">
-                <span class="node-title">${escapeHtml(node.name)}</span>
-                ${node.fixed ? `<span style="font-size:10px; color:var(--pink);">(${node.fixed.toUpperCase()})</span>` : `<button class="btn btn-pink btn-sm" onclick="event.stopPropagation(); deleteNodeFromMarket('${market.id}', '${node.id}')">ELIMINA</button>`}
+              <div style="flex:1;">
+                <div class="node-header">
+                  <span class="node-title">${escapeHtml(node.name)}</span>
+                  ${node.fixed ? `<span style="font-size:10px; color:var(--pink);">(${node.fixed.toUpperCase()})</span>` : ''}
+                </div>
+                ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
+                <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
+                <div class="edge-tags">
+                  ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
+                  ${connectedIds.map(targetId => `
+                    <span class="edge-tag">
+                      ${escapeHtml(getMarketNodeLabel(market.id, targetId).split(' [')[0])}
+                      <button onclick="event.stopPropagation(); removeMarketEdge('${market.id}', '${node.id}', '${targetId}')">×</button>
+                    </span>
+                  `).join('')}
+                </div>
               </div>
-              ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
-              <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
-              <div class="edge-tags">
-                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
-                ${connectedIds.map(targetId => `
-                  <span class="edge-tag">
-                    ${escapeHtml(getMarketNodeLabel(market.id, targetId).split(' [')[0])}
-                    <button onclick="event.stopPropagation(); removeMarketEdge('${market.id}', '${node.id}', '${targetId}')">×</button>
-                  </span>
-                `).join('')}
-              </div>
-              <div style="margin-top:10px;" onclick="event.stopPropagation()">
+              <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;" onclick="event.stopPropagation()">
                 <button class="btn btn-sm" onclick="openConnectModal('${market.id}', '${node.id}')">${t('linksBtn')}</button>
+                ${!node.fixed ? `<button class="btn btn-pink btn-sm" onclick="deleteNodeFromMarket('${market.id}', '${node.id}')">ELIMINA</button>` : ''}
               </div>
             </div>
           `;
@@ -1537,6 +1579,45 @@
 
       closeSortModal();
       saveState();
+    }
+
+    function openCustomSortView() {
+      closeSortModal();
+      const market = state.markets.find(m => m.id === state.activeEditorMarketId);
+      if (!market) return;
+
+      const listEl = document.getElementById('custom-sort-list');
+      listEl.innerHTML = market.nodes.map((node, index) => `
+        <div class="modal-picker-item" style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-weight:700; color:var(--cyan); font-size:12px;">${escapeHtml(node.name)} ${node.fixed ? '(' + node.fixed + ')' : ''}</span>
+          <div style="display:flex; gap:4px;">
+            <button class="btn btn-sm" onclick="moveNodeIndex('${market.id}', ${index}, -1)" ${index === 0 ? 'disabled style="opacity:0.3;"' : ''}>▲</button>
+            <button class="btn btn-sm" onclick="moveNodeIndex('${market.id}', ${index}, 1)" ${index === market.nodes.length - 1 ? 'disabled style="opacity:0.3;"' : ''}>▼</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('custom-sort-modal').classList.add('active');
+    }
+
+    function moveNodeIndex(marketId, index, direction) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market) return;
+
+      const newIndex = index + direction;
+      if (newIndex < 0 || newIndex >= market.nodes.length) return;
+
+      const temp = market.nodes[index];
+      market.nodes[index] = market.nodes[newIndex];
+      market.nodes[newIndex] = temp;
+
+      saveState();
+      openCustomSortView();
+    }
+
+    function closeCustomSortModal() {
+      document.getElementById('custom-sort-modal').classList.remove('active');
+      renderBuilderEditor();
     }
 
     function openConnectModal(marketId, sourceNodeId) {
@@ -1654,8 +1735,8 @@
       const endId = 'node_end_' + (Date.now() + 1);
 
       const defaultNodes = [
-        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 60, y: 260, fixed: 'start' },
-        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 440, y: 260, fixed: 'end' }
+        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 80, y: 180, fixed: 'start' },
+        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 460, y: 180, fixed: 'end' }
       ];
 
       const defaultEdges = [[startId, endId]];
@@ -1699,22 +1780,16 @@
       const market = state.markets.find(m => m.id === marketId);
       if (!market) return;
 
-      const customCount = market.nodes.filter(n => !n.fixed).length;
-      const cols = 4;
-      const col = customCount % cols;
-      const row = Math.floor(customCount / cols);
-      const x = 75 + col * 110;
-      const y = 60 + (row * 60) % 180;
-
       const newNode = {
         id: 'node_' + Date.now(),
         name,
         desc,
-        x,
-        y
+        x: 270,
+        y: 180
       };
 
       market.nodes.push(newNode);
+      updateMarketNodeCoordinates(market);
       saveState();
     }
 
