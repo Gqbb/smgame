@@ -222,19 +222,32 @@
     }
     .custom-picker-trigger:hover { border-color: var(--cyan); }
 
-    .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 16px; position: relative; overflow: hidden; }
-    .map-viewport svg { width: 100%; height: 400px; display: block; }
-    .map-legend { display: flex; justify-content: space-around; padding: 8px; border-top: 1px solid var(--border-dim); font-size: 10px; color: var(--text-muted); background: var(--bg-panel); }
+    .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 12px; position: relative; overflow: hidden; }
+    .map-viewport svg { width: 100%; height: 260px; display: block; }
+    .map-legend { display: flex; justify-content: space-around; padding: 6px; border-top: 1px solid var(--border-dim); font-size: 10px; color: var(--text-muted); background: var(--bg-panel); }
     .legend-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
+
+    .route-direction-box {
+      background: linear-gradient(90deg, rgba(34, 211, 238, 0.1) 0%, var(--bg-panel) 100%);
+      border: 1px solid var(--cyan);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .route-dir-title { font-size: 8px; color: var(--cyan); margin-bottom: 4px; }
+    .route-dir-path { font-size: 13px; font-weight: 700; color: #fff; }
 
     .current-stage-banner {
       background: linear-gradient(90deg, rgba(251,113,133,0.15) 0%, rgba(15,23,42,1) 100%);
       border: 2px solid var(--pink);
-      padding: 14px;
+      padding: 12px 14px;
       margin-bottom: 14px;
     }
-    .stage-kicker { font-size: 9px; color: var(--pink); margin-bottom: 6px; }
-    .stage-title { font-size: 15px; color: #fff; margin: 0; }
+    .stage-kicker { font-size: 9px; color: var(--pink); margin-bottom: 4px; }
+    .stage-title { font-size: 14px; color: #fff; margin: 0; }
 
     .item-list { display: flex; flex-direction: column; gap: 8px; }
     .item-card, .catalog-item-card, .market-card-item {
@@ -385,7 +398,7 @@
       </div>
 
       <div class="map-viewport">
-        <svg id="graph-svg" viewBox="0 0 640 440"></svg>
+        <svg id="graph-svg" viewBox="0 0 640 320"></svg>
         <div class="map-legend">
           <span><i class="legend-dot" style="background:var(--pink)"></i><span id="leg-current">TAPPA</span></span>
           <span><i class="legend-dot" style="background:var(--cyan)"></i><span id="leg-path">PERCORSO</span></span>
@@ -657,7 +670,8 @@
         missionDone: "MISSIONE COMPLETATA!",
         missionDoneSub: "Tutti gli articoli di questa spesa sono nel carrello.",
         newRun: "NUOVA SPESA",
-        nextStop: "▶ PROSSIMA TAPPA",
+        nextStop: "PROSSIMA TAPPA",
+        routeDirLabel: "PERCORSO GUIDATO:",
         unassignedWarn: "⚠ Articolo non associato ad alcun reparto in questo supermercato",
         emptyList: "La lista della spesa è vuota. Aggiungi articoli sopra.",
         emptyCat: "Nessun articolo nel catalogo. Creane uno sopra.",
@@ -714,7 +728,8 @@
         missionDone: "MISSION COMPLETE!",
         missionDoneSub: "All items for this trip are in your cart.",
         newRun: "NEW SHOPPING",
-        nextStop: "▶ NEXT STOP",
+        nextStop: "NEXT STOP",
+        routeDirLabel: "GUIDED ROUTE:",
         unassignedWarn: "⚠ Item not assigned to any aisle in this supermarket",
         emptyList: "Shopping list is empty. Add items above.",
         emptyCat: "No items in catalog. Create one above.",
@@ -737,7 +752,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v14_state';
+    const STORAGE_KEY = 'krillcart_v15_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -757,7 +772,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v13_state') || localStorage.getItem('krillcart_v12_state') || localStorage.getItem('krillcart_v11_state') || localStorage.getItem('krillcart_v10_state');
+          raw = localStorage.getItem('krillcart_v14_state') || localStorage.getItem('krillcart_v13_state') || localStorage.getItem('krillcart_v12_state') || localStorage.getItem('krillcart_v11_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -834,7 +849,7 @@
     }
 
     // ==========================================
-    // 2. PATHFINDING & WIDE RADAR LAYOUT ENGINE
+    // 2. PATHFINDING & EXPANDED WIDE RADAR ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -850,8 +865,9 @@
 
     function updateMarketNodeCoordinates(market) {
       const cx = 320;
-      const cy = 220;
-      const radius = 175;
+      const cy = 160;
+      const radiusX = 220;
+      const radiusY = 115;
 
       const fixedNodes = market.nodes.filter(n => n.fixed);
       const customNodes = market.nodes.filter(n => !n.fixed);
@@ -859,14 +875,14 @@
       const startNode = fixedNodes.find(n => n.fixed === 'start');
       const endNode = fixedNodes.find(n => n.fixed === 'end');
 
-      if (startNode) { startNode.x = 90; startNode.y = cy; }
-      if (endNode) { endNode.x = 550; endNode.y = cy; }
+      if (startNode) { startNode.x = 60; startNode.y = cy; }
+      if (endNode) { endNode.x = 580; endNode.y = cy; }
 
       const total = customNodes.length;
       customNodes.forEach((node, idx) => {
         const angle = (idx / (total || 1)) * 2 * Math.PI - Math.PI / 2;
-        node.x = Math.round(cx + radius * Math.cos(angle));
-        node.y = Math.round(cy + (radius * 0.85) * Math.sin(angle));
+        node.x = Math.round(cx + radiusX * Math.cos(angle));
+        node.y = Math.round(cy + radiusY * Math.sin(angle));
       });
     }
 
@@ -962,7 +978,7 @@
       if (!m) return 'Reparto';
       const n = m.nodes.find(x => x.id === nodeId);
       if (!n) return 'Reparto';
-      return n.desc ? `${n.name} [${n.desc}]` : n.name;
+      return n.name;
     }
 
     function formatMarketDisplay(market) {
@@ -1028,7 +1044,21 @@
         return;
       }
 
+      // Compute route progression text for the direction box
+      let prevNodeName = "Ingresso";
+      let nextNodeName = getMarketNodeLabel(market.id, currentTargetId);
+      const startNode = market.nodes.find(n => n.fixed === 'start');
+      if (startNode) prevNodeName = startNode.name;
+
       let html = `
+        <div class="route-direction-box">
+          <div>
+            <div class="route-dir-title pixel-font">${t('routeDirLabel')}</div>
+            <div class="route-dir-path">${escapeHtml(prevNodeName)} ➔ <span style="color:var(--cyan);">${escapeHtml(nextNodeName)}</span></div>
+          </div>
+          <div style="font-size:18px;">🛒</div>
+        </div>
+
         <div class="current-stage-banner">
           <div class="stage-kicker pixel-font">${t('nextStop')}</div>
           <h2 class="stage-title">${escapeHtml(getMarketNodeLabel(market.id, currentTargetId))}</h2>
@@ -1111,9 +1141,9 @@
       let svgHtml = '';
 
       for (let x = 40; x < 640; x += 40) {
-        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="440" stroke="#0e1729" stroke-width="1"/>`;
+        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="320" stroke="#0e1729" stroke-width="1"/>`;
       }
-      for (let y = 40; y < 440; y += 40) {
+      for (let y = 40; y < 320; y += 40) {
         svgHtml += `<line x1="0" y1="${y}" x2="640" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
       }
 
@@ -1424,7 +1454,7 @@
         </div>
 
         <div class="map-viewport">
-          <svg id="builder-graph-svg" viewBox="0 0 640 440"></svg>
+          <svg id="builder-graph-svg" viewBox="0 0 640 320"></svg>
           <div class="map-legend">
             <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
             <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
@@ -1457,10 +1487,9 @@
             .filter(([a, b]) => a === node.id || b === node.id)
             .map(([a, b]) => (a === node.id ? b : a));
 
-          // Sort connected nodes alphabetically by name
           connectedIds.sort((idA, idB) => {
-            const nameA = getMarketNodeLabel(market.id, idA).split(' [')[0];
-            const nameB = getMarketNodeLabel(market.id, idB).split(' [')[0];
+            const nameA = getMarketNodeLabel(market.id, idA);
+            const nameB = getMarketNodeLabel(market.id, idB);
             return nameA.localeCompare(nameB, 'it', { sensitivity: 'base' });
           });
 
@@ -1476,7 +1505,7 @@
                 ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
                 ${connectedIds.map(targetId => `
                   <span class="edge-tag">
-                    ${escapeHtml(getMarketNodeLabel(market.id, targetId).split(' [')[0])}
+                    ${escapeHtml(getMarketNodeLabel(market.id, targetId))}
                     <button onclick="event.stopPropagation(); removeMarketEdge('${market.id}', '${node.id}', '${targetId}')">×</button>
                   </span>
                 `).join('')}
@@ -1741,8 +1770,8 @@
       const endId = 'node_end_' + (Date.now() + 1);
 
       const defaultNodes = [
-        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 90, y: 220, fixed: 'start' },
-        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 550, y: 220, fixed: 'end' }
+        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 60, y: 160, fixed: 'start' },
+        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 580, y: 160, fixed: 'end' }
       ];
 
       const defaultEdges = [[startId, endId]];
@@ -1791,7 +1820,7 @@
         name,
         desc,
         x: 320,
-        y: 220
+        y: 160
       };
 
       market.nodes.push(newNode);
