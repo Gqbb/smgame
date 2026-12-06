@@ -783,7 +783,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v23_state';
+    const STORAGE_KEY = 'krillcart_v24_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -807,7 +807,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v22_state') || localStorage.getItem('krillcart_v21_state') || localStorage.getItem('krillcart_v20_state');
+          raw = localStorage.getItem('krillcart_v23_state') || localStorage.getItem('krillcart_v22_state') || localStorage.getItem('krillcart_v21_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -879,7 +879,7 @@
     }
 
     // ==========================================
-    // 2. PATHFINDING & FORWARD PROGRESSION ENGINE
+    // 2. STRICT FORWARD PROGRESSION ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -937,12 +937,10 @@
 
     function computeMarketRoute(marketId) {
       const market = state.markets.find(m => m.id === marketId);
-      if (!market || market.nodes.length === 0) return { orderedTargetNodes: [], fullWalkPath: [] };
+      if (!market || market.nodes.length === 0) return { orderedTargetNodes: [] };
 
       updateMarketNodeCoordinates(market);
-      const startNode = market.nodes.find(n => n.fixed === 'start');
-      
-      // Strict forward progression (Left to Right / Index order without backward loops)
+
       const activeNodeIds = [...new Set(
         state.spesaList.filter(s => !s.checked).map(s => {
           if (s.articleId) {
@@ -954,19 +952,15 @@
       )];
 
       if (activeNodeIds.length === 0) {
-        const endNode = market.nodes.find(n => n.fixed === 'end');
-        return {
-          orderedTargetNodes: [],
-          fullWalkPath: [startNode ? startNode.id : '', endNode ? endNode.id : ''].filter(Boolean)
-        };
+        return { orderedTargetNodes: [] };
       }
 
-      // Sort nodes based on market node list index to guarantee 100% forward flow (no backtracking)
+      // Map nodes by their index order in market.nodes to guarantee strict forward flow (left-to-right)
       const nodeIndexMap = {};
       market.nodes.forEach((n, idx) => nodeIndexMap[n.id] = idx);
 
       const orderedTargetNodes = activeNodeIds.sort((a, b) => (nodeIndexMap[a] || 0) - (nodeIndexMap[b] || 0));
-      return { orderedTargetNodes, fullWalkPath: orderedTargetNodes };
+      return { orderedTargetNodes };
     }
 
     // ==========================================
@@ -1018,13 +1012,7 @@
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const checkedSpesa = state.spesaList.filter(s => s.checked);
 
-      const currentTargetId = orderedTargetNodes.find(nodeId =>
-        uncheckedSpesa.some(s => {
-          if (!s.articleId) return false;
-          const art = state.articles.find(a => a.id === s.articleId);
-          return art && art.locations && art.locations[market.id] === nodeId;
-        })
-      ) || null;
+      const currentTargetId = orderedTargetNodes.length > 0 ? orderedTargetNodes[0] : null;
 
       if (state.spesaList.length === 0) {
         container.innerHTML = `<div class="empty-state">${t('emptyList')}</div>`;
@@ -1051,7 +1039,7 @@
         return;
       }
 
-      // Determine dynamic origin based on last checked item or start node
+      // Dynamic Origin detection: uses the last checked item's location or defaults to start node
       let originNodeId = null;
       const startNode = market.nodes.find(n => n.fixed === 'start');
       if (startNode) originNodeId = startNode.id;
@@ -1071,7 +1059,7 @@
         originNodeId = market.nodes[0].id;
       }
 
-      // Calculate path with intermediate corridors/nodes
+      // Compute step-by-step corridor path between current origin and target
       let routePathIds = [];
       if (originNodeId && currentTargetId) {
         const adj = getMarketAdjacency(market);
