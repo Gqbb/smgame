@@ -204,22 +204,22 @@
       align-items: center;
     }
 
-    .node-card {
+    .node-card, .article-card {
       background: var(--bg-card);
       border: 1px solid var(--border-dim);
       padding: 12px;
       margin-bottom: 10px;
     }
-    .node-header, .market-header {
+    .node-header, .market-header, .article-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 8px;
       margin-bottom: 8px;
     }
-    .node-title, .market-title { font-weight: 700; color: var(--cyan); font-size: 13px; }
+    .node-title, .market-title, .article-title { font-weight: 700; color: var(--cyan); font-size: 13px; }
     .market-city-tag { font-size: 11px; color: var(--yellow); margin-top: 3px; }
-    .node-subtitle { font-size: 11px; color: var(--yellow); margin-bottom: 8px; }
+    .node-subtitle, .article-subtitle { font-size: 11px; color: var(--yellow); margin-bottom: 8px; }
     .edge-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .edge-tag {
       background: var(--bg-deep);
@@ -237,7 +237,7 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(5, 9, 18, 0.85);
+      background: rgba(5, 9, 18, 0.88);
       display: none;
       align-items: center;
       justify-content: center;
@@ -250,7 +250,9 @@
       border: 2px solid var(--cyan);
       box-shadow: 0 0 25px var(--cyan-glow);
       width: 100%;
-      max-width: 400px;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
       padding: 20px;
     }
     .modal-title {
@@ -324,31 +326,50 @@
       <div id="run-content"></div>
     </section>
 
-    <!-- VIEW 2: SHOPPING LIST -->
+    <!-- VIEW 2: SHOPPING LIST & MASTER ARTICLES -->
     <section id="view-list" class="view">
+      <!-- Aggiungi Articolo alla Spesa (pesing dal Catalogo) -->
       <div class="arcade-box highlight-cyan">
         <div class="section-label pixel-font">
-          <span>+ AGGIUNGI ARTICOLO ALLA LISTA</span>
+          <span>+ AGGIUNGI ALLA LISTA SPESA</span>
         </div>
         <div class="input-row">
-          <input type="text" id="item-name-input" placeholder="Nome prodotto (es. Latte, Mele...)" />
+          <select id="active-spesa-market" onchange="updateAddArticleDropdown()"></select>
         </div>
         <div class="input-row">
-          <input type="text" id="item-qty-input" placeholder="Quantità o Peso (es. 2, 500g, 1L)" style="flex:1;" />
-          <select id="item-market-select" onchange="updateItemListNodes()" style="flex:1;"></select>
+          <select id="spesa-article-select" style="flex:2;"></select>
+          <input type="text" id="spesa-qty-input" placeholder="Quantità (es. 2, 500g, 1L)" style="flex:1;" />
+          <button class="btn btn-green" id="add-to-spesa-btn">AGGIUNGI</button>
         </div>
-        <div class="input-row">
-          <select id="item-node-select" style="flex:2;"></select>
-          <button class="btn" id="add-item-btn" style="flex:1;">AGGIUNGI</button>
+      </div>
+
+      <!-- Gestione Catalogo Globale Articoli -->
+      <div class="arcade-box highlight-pink">
+        <div class="section-label pixel-font">
+          <span>+ CREA NUOVO ARTICOLO (CATALOGO)</span>
+        </div>
+        <div class="input-row" style="margin-bottom:0;">
+          <input type="text" id="new-catalog-name" placeholder="Nome articolo (es. Peperoni, Latte, Mele...)" />
+          <button class="btn btn-pink" onclick="createCatalogArticle()">CREA</button>
+        </div>
+        <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">
+          Gli articoli creati qui memorizzano i reparti supermercato per supermercato.
         </div>
       </div>
 
       <div class="arcade-box">
         <div class="section-label pixel-font">
-          <span>ARTICOLI IN LISTA</span>
+          <span>LISTA DELLA SPESA ATTUALE</span>
           <button class="btn btn-pink btn-sm" id="clear-checked-btn">PULISCI SPUNTATI</button>
         </div>
         <div class="item-list" id="manage-list"></div>
+      </div>
+
+      <div class="arcade-box" style="margin-top:20px;">
+        <div class="section-label pixel-font">
+          <span>CATALOGO ARTICOLI & REPARTI ASSEGNATI</span>
+        </div>
+        <div id="catalog-articles-container"></div>
       </div>
     </section>
 
@@ -359,10 +380,10 @@
           <span>+ NUOVO SUPERMERCATO</span>
         </div>
         <div class="input-row" style="margin-bottom:6px;">
-          <input type="text" id="market-name-input" placeholder="Nome supermercato (es. Conad, Esselunga...)" />
+          <input type="text" id="market-name-input" placeholder="Nome supermercato (es. Visotto, Conad...)" />
         </div>
         <div class="input-row" style="margin-bottom:0;">
-          <input type="text" id="market-city-input" placeholder="Città / Luogo (es. Pordenone, Via Roma...)" />
+          <input type="text" id="market-city-input" placeholder="Città / Luogo (es. Motta di Livenza, Villotta...)" />
           <button class="btn btn-pink" id="add-market-btn">CREA</button>
         </div>
       </div>
@@ -402,11 +423,12 @@
     // ==========================================
     // 1. STATE & STORAGE
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v4_state';
+    const STORAGE_KEY = 'krillcart_v5_state';
 
     const DEFAULT_STATE = {
       markets: [],
-      items: [],
+      articles: [], // [{ id, name, locations: { marketId: nodeId } }]
+      spesaList: [], // [{ id, articleId, marketId, qty, checked }]
       activeRunMarketId: null
     };
 
@@ -474,9 +496,13 @@
       const startNode = market.nodes.find(n => n.fixed === 'start') || market.nodes[0];
       const endNode = market.nodes.find(n => n.fixed === 'end') || market.nodes[market.nodes.length - 1];
 
-      const marketItems = state.items.filter(i => i.marketId === marketId);
+      // Raccogli i nodi attivi dalla lista spesa per questo supermercato (solo se hanno un reparto associato)
+      const marketSpesa = state.spesaList.filter(s => s.marketId === marketId);
       const activeNodeIds = [...new Set(
-        marketItems.map(i => i.nodeId).filter(id => market.nodes.some(n => n.id === id))
+        marketSpesa.map(s => {
+          const art = state.articles.find(a => a.id === s.articleId);
+          return art && art.locations ? art.locations[marketId] : null;
+        }).filter(id => id && market.nodes.some(n => n.id === id))
       )];
 
       if (activeNodeIds.length === 0) {
@@ -528,12 +554,13 @@
     }
 
     function updateHeaderBadge() {
-      const total = state.items.length;
-      const done = state.items.filter(i => i.checked).length;
+      const total = state.spesaList.length;
+      const done = state.spesaList.filter(s => s.checked).length;
       document.getElementById('header-progress').textContent = `${done}/${total} PRESI`;
     }
 
     function getMarketNodeLabel(marketId, nodeId) {
+      if (!nodeId) return 'Reparto non assegnato';
       const m = state.markets.find(x => x.id === marketId);
       if (!m) return 'Reparto';
       const n = m.nodes.find(x => x.id === nodeId);
@@ -562,28 +589,31 @@
       if (!market) return;
 
       const { orderedTargetNodes, fullWalkPath } = computeMarketRoute(market.id);
-      const marketItems = state.items.filter(i => i.marketId === market.id);
-      const uncheckedItems = marketItems.filter(i => !i.checked);
-      const checkedItems = marketItems.filter(i => i.checked);
+      const marketSpesa = state.spesaList.filter(s => s.marketId === market.id);
+      const uncheckedSpesa = marketSpesa.filter(s => !s.checked);
+      const checkedSpesa = marketSpesa.filter(s => s.checked);
 
       const currentTargetId = orderedTargetNodes.find(nodeId =>
-        uncheckedItems.some(i => i.nodeId === nodeId)
+        uncheckedSpesa.some(s => {
+          const art = state.articles.find(a => a.id === s.articleId);
+          return art && art.locations && art.locations[market.id] === nodeId;
+        })
       ) || null;
 
       renderSvgMap(document.getElementById('graph-svg'), market, {
         fullWalkPath,
         orderedTargetNodes,
         currentTargetId,
-        uncheckedItems,
+        uncheckedSpesa,
         builderMode: false
       });
 
-      if (marketItems.length === 0) {
+      if (marketSpesa.length === 0) {
         container.innerHTML = `<div class="empty-state">Nessun articolo in lista per ${escapeHtml(formatMarketDisplay(market))}.</div>`;
         return;
       }
 
-      if (uncheckedItems.length === 0) {
+      if (uncheckedSpesa.length === 0) {
         container.innerHTML = `
           <div class="arcade-box highlight-cyan" style="text-align:center; padding:24px;">
             <div class="pixel-font" style="color:var(--green); font-size:12px; margin-bottom:10px;">MISSIONE COMPLETATA!</div>
@@ -603,14 +633,20 @@
       `;
 
       orderedTargetNodes.forEach(nodeId => {
-        const nodeItems = uncheckedItems.filter(i => i.nodeId === nodeId);
+        const nodeItems = uncheckedSpesa.filter(s => {
+          const art = state.articles.find(a => a.id === s.articleId);
+          return art && art.locations && art.locations[market.id] === nodeId;
+        });
         const isCurrent = nodeId === currentTargetId;
+
         nodeItems.forEach(item => {
+          const art = state.articles.find(a => a.id === item.articleId);
+          const name = art ? art.name : 'Articolo';
           html += `
-            <div class="item-card ${isCurrent ? 'current-aisle' : ''}" onclick="toggleItem('${item.id}')">
+            <div class="item-card ${isCurrent ? 'current-aisle' : ''}" onclick="toggleSpesaItem('${item.id}')">
               <div class="item-info">
-                <span class="item-name">${escapeHtml(item.name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
-                <span class="item-meta">${isCurrent ? '★ QUI ORA — ' : ''}${escapeHtml(getMarketNodeLabel(market.id, item.nodeId))}</span>
+                <span class="item-name">${escapeHtml(name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
+                <span class="item-meta">${isCurrent ? '★ QUI ORA — ' : ''}${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
               </div>
               <div class="check-box"></div>
             </div>
@@ -618,12 +654,35 @@
         });
       });
 
-      checkedItems.forEach(item => {
+      // Articoli senza reparto assegnato o già spuntati
+      const unassignedItems = uncheckedSpesa.filter(s => {
+        const art = state.articles.find(a => a.id === s.articleId);
+        return !art || !art.locations || !art.locations[market.id];
+      });
+
+      unassignedItems.forEach(item => {
+        const art = state.articles.find(a => a.id === item.articleId);
+        const name = art ? art.name : 'Articolo';
         html += `
-          <div class="item-card checked" onclick="toggleItem('${item.id}')">
+          <div class="item-card" onclick="toggleSpesaItem('${item.id}')" style="border-left: 4px solid var(--yellow);">
             <div class="item-info">
-              <span class="item-name">${escapeHtml(item.name)} (${escapeHtml(item.qty)})</span>
-              <span class="item-meta">${escapeHtml(getMarketNodeLabel(market.id, item.nodeId))}</span>
+              <span class="item-name">${escapeHtml(name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
+              <span class="item-meta" style="color:var(--yellow);">⚠ Reparto non ancora assegnato nel catalogo</span>
+            </div>
+            <div class="check-box"></div>
+          </div>
+        `;
+      });
+
+      checkedSpesa.forEach(item => {
+        const art = state.articles.find(a => a.id === item.articleId);
+        const name = art ? art.name : 'Articolo';
+        const nodeId = art && art.locations ? art.locations[market.id] : null;
+        html += `
+          <div class="item-card checked" onclick="toggleSpesaItem('${item.id}')">
+            <div class="item-info">
+              <span class="item-name">${escapeHtml(name)} (${escapeHtml(item.qty)})</span>
+              <span class="item-meta">${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
             </div>
             <div class="check-box">✓</div>
           </div>
@@ -640,13 +699,12 @@
         fullWalkPath = [],
         orderedTargetNodes = [],
         currentTargetId = null,
-        uncheckedItems = [],
+        uncheckedSpesa = [],
         builderMode = false
       } = opts;
 
       let svgHtml = '';
 
-      // Background grid
       for (let x = 20; x < 400; x += 20) {
         svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="220" stroke="#0e1729" stroke-width="1"/>`;
       }
@@ -654,7 +712,6 @@
         svgHtml += `<line x1="0" y1="${y}" x2="400" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
       }
 
-      // Edges (in builder mode highlight all edges clearly in cyan)
       market.edges.forEach(([aId, bId]) => {
         const a = market.nodes.find(n => n.id === aId);
         const b = market.nodes.find(n => n.id === bId);
@@ -665,7 +722,6 @@
         }
       });
 
-      // Active path overlay in Run mode
       if (!builderMode) {
         for (let i = 0; i < fullWalkPath.length - 1; i++) {
           const a = market.nodes.find(n => n.id === fullWalkPath[i]);
@@ -676,7 +732,6 @@
         }
       }
 
-      // Nodes
       market.nodes.forEach(node => {
         const isConnected = market.edges.some(([a, b]) => a === node.id || b === node.id);
         let fill = '#0f172a';
@@ -686,26 +741,19 @@
 
         if (builderMode) {
           if (node.fixed === 'start' || node.fixed === 'end') {
-            fill = '#fb7185';
-            stroke = '#fff';
-            r = 8;
-            labelColor = '#fb7185';
+            fill = '#fb7185'; stroke = '#fff'; r = 8; labelColor = '#fb7185';
           } else if (isConnected) {
-            fill = '#22d3ee';
-            stroke = '#090e1a';
-            r = 8;
-            labelColor = '#22d3ee';
+            fill = '#22d3ee'; stroke = '#090e1a'; r = 8; labelColor = '#22d3ee';
           } else {
-            // Isolated node
-            fill = '#0f172a';
-            stroke = '#facc15';
-            r = 8;
-            labelColor = '#facc15';
+            fill = '#0f172a'; stroke = '#facc15'; r = 8; labelColor = '#facc15';
           }
         } else {
           const isCurrent = node.id === currentTargetId;
           const isTarget = orderedTargetNodes.includes(node.id);
-          const hasRemainingItems = uncheckedItems.some(i => i.nodeId === node.id);
+          const hasRemainingItems = uncheckedSpesa.some(s => {
+            const art = state.articles.find(a => a.id === s.articleId);
+            return art && art.locations && art.locations[market.id] === node.id;
+          });
 
           if (isCurrent) {
             fill = '#fb7185'; stroke = '#fff'; r = 10; labelColor = '#fb7185';
@@ -730,88 +778,171 @@
     }
 
     function resetMarketChecks(marketId) {
-      state.items.forEach(i => {
-        if (i.marketId === marketId) i.checked = false;
+      state.spesaList.forEach(s => {
+        if (s.marketId === marketId) s.checked = false;
       });
       saveState();
     }
 
+    // --- VIEW 2: LIST & MASTER ARTICLES CATALOG ---
     function renderListView() {
-      const marketSelect = document.getElementById('item-market-select');
+      const marketSelect = document.getElementById('active-spesa-market');
       marketSelect.innerHTML = state.markets.map(m => `
-        <option value="${m.id}">${escapeHtml(formatMarketDisplay(m))}</option>
+        <option value="${m.id}" ${state.activeRunMarketId === m.id ? 'selected' : ''}>Spesa presso: ${escapeHtml(formatMarketDisplay(m))}</option>
       `).join('');
 
-      updateItemListNodes();
+      updateAddArticleDropdown();
 
+      // Lista Spesa Attuale
       const listEl = document.getElementById('manage-list');
-      if (state.items.length === 0) {
-        listEl.innerHTML = `<div class="empty-state">La lista è vuota.</div>`;
+      if (state.spesaList.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">La lista della spesa è vuota. Aggiungi articoli dal catalogo sopra.</div>`;
+      } else {
+        listEl.innerHTML = state.spesaList.map(item => {
+          const market = state.markets.find(m => m.id === item.marketId);
+          const marketName = market ? formatMarketDisplay(market) : 'Supermercato';
+          const art = state.articles.find(a => a.id === item.articleId);
+          const articleName = art ? art.name : 'Articolo';
+          const nodeId = art && art.locations ? art.locations[item.marketId] : null;
+          const nodeLabel = getMarketNodeLabel(item.marketId, nodeId);
+
+          return `
+            <div class="item-card ${item.checked ? 'checked' : ''}">
+              <div class="item-info" onclick="toggleSpesaItem('${item.id}')" style="flex:1;">
+                <span class="item-name">${escapeHtml(articleName)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
+                <span class="item-meta">${escapeHtml(marketName)} → ${escapeHtml(nodeLabel)}</span>
+              </div>
+              <button class="btn btn-pink btn-sm" onclick="deleteSpesaItem('${item.id}')">X</button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Catalogo Articoli Master
+      const catalogEl = document.getElementById('catalog-articles-container');
+      if (state.articles.length === 0) {
+        catalogEl.innerHTML = `<div class="empty-state">Nessun articolo nel catalogo. Creane uno sopra.</div>`;
         return;
       }
 
-      listEl.innerHTML = state.items.map(item => {
-        const market = state.markets.find(m => m.id === item.marketId);
-        const marketName = market ? formatMarketDisplay(market) : 'Supermercato';
-        const nodeLabel = getMarketNodeLabel(item.marketId, item.nodeId);
-
-        return `
-          <div class="item-card ${item.checked ? 'checked' : ''}">
-            <div class="item-info" onclick="toggleItem('${item.id}')" style="flex:1;">
-              <span class="item-name">${escapeHtml(item.name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
-              <span class="item-meta">${escapeHtml(marketName)} → ${escapeHtml(nodeLabel)}</span>
-            </div>
-            <button class="btn btn-pink btn-sm" onclick="deleteItem('${item.id}')">X</button>
+      catalogEl.innerHTML = state.articles.map(art => `
+        <div class="article-card">
+          <div class="article-header">
+            <span class="article-title">${escapeHtml(art.name)}</span>
+            <button class="btn btn-pink btn-sm" onclick="deleteCatalogArticle('${art.id}')">ELIMINA</button>
           </div>
-        `;
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:6px;">Posizione nei supermercati:</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${state.markets.length === 0 ? `<div style="font-size:10px; color:var(--text-muted);">Nessun supermercato configurato.</div>` : ''}
+            ${state.markets.map(m => {
+              const currentLocId = art.locations && art.locations[m.id] ? art.locations[m.id] : '';
+              return `
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-deep); padding:6px; border:1px solid var(--border-dim);">
+                  <span style="font-size:11px; color:var(--cyan);">${escapeHtml(formatMarketDisplay(m))}</span>
+                  <select style="width:160px; padding:4px; font-size:11px;" onchange="updateArticleLocation('${art.id}', '${m.id}', this.value)">
+                    <option value="">-- Non assegnato --</option>
+                    ${m.nodes.map(n => `<option value="${n.id}" ${currentLocId === n.id ? 'selected' : ''}>${escapeHtml(n.name)}</option>`).join('')}
+                  </select>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateAddArticleDropdown() {
+      const marketSelect = document.getElementById('active-spesa-market');
+      const articleSelect = document.getElementById('spesa-article-select');
+      const marketId = marketSelect.value;
+      if (!marketId) return;
+
+      state.activeRunMarketId = marketId;
+
+      if (state.articles.length === 0) {
+        articleSelect.innerHTML = `<option value="">Nessun articolo nel catalogo</option>`;
+        return;
+      }
+
+      articleSelect.innerHTML = state.articles.map(art => {
+        const nodeId = art.locations && art.locations[marketId];
+        const nodeLabel = getMarketNodeLabel(marketId, nodeId);
+        return `<option value="${art.id}">${escapeHtml(art.name)} (${escapeHtml(nodeLabel)})</option>`;
       }).join('');
     }
 
-    function updateItemListNodes() {
-      const marketSelect = document.getElementById('item-market-select');
-      const nodeSelect = document.getElementById('item-node-select');
-      const marketId = marketSelect.value;
-      const market = state.markets.find(m => m.id === marketId);
+    function createCatalogArticle() {
+      const input = document.getElementById('new-catalog-name');
+      const name = input.value.trim();
+      if (!name) return;
 
-      if (!market || market.nodes.length === 0) {
-        nodeSelect.innerHTML = `<option value="">Nessun reparto disponibile</option>`;
-        return;
-      }
+      const newId = 'art_' + Date.now();
+      state.articles.push({
+        id: newId,
+        name,
+        locations: {}
+      });
 
-      nodeSelect.innerHTML = market.nodes.map(n => `
-        <option value="${n.id}">${escapeHtml(n.name)}${n.desc ? ' (' + escapeHtml(n.desc) + ')' : ''}</option>
-      `).join('');
+      input.value = '';
+      saveState();
     }
 
-    document.getElementById('add-item-btn').addEventListener('click', () => {
-      const nameInput = document.getElementById('item-name-input');
-      const qtyInput = document.getElementById('item-qty-input');
-      const marketSelect = document.getElementById('item-market-select');
-      const nodeSelect = document.getElementById('item-node-select');
+    function deleteCatalogArticle(articleId) {
+      state.articles = state.articles.filter(a => a.id !== articleId);
+      state.spesaList = state.spesaList.filter(s => s.articleId !== articleId);
+      saveState();
+    }
 
-      const name = nameInput.value.trim();
-      const qty = qtyInput.value.trim() || '1 pz';
+    function updateArticleLocation(articleId, marketId, nodeId) {
+      const art = state.articles.find(a => a.id === articleId);
+      if (!art) return;
+      if (!art.locations) art.locations = {};
+      if (nodeId) {
+        art.locations[marketId] = nodeId;
+      } else {
+        delete art.locations[marketId];
+      }
+      saveState();
+    }
+
+    document.getElementById('add-to-spesa-btn').addEventListener('click', () => {
+      const marketSelect = document.getElementById('active-spesa-market');
+      const articleSelect = document.getElementById('spesa-article-select');
+      const qtyInput = document.getElementById('spesa-qty-input');
+
       const marketId = marketSelect.value;
-      const nodeId = nodeSelect.value;
+      const articleId = articleSelect.value;
+      const qty = qtyInput.value.trim() || '1 pz';
 
-      if (!name || !marketId || !nodeId) return;
+      if (!marketId || !articleId) return;
 
-      state.items.push({
-        id: 'item_' + Date.now(),
-        name,
-        qty,
+      state.spesaList.push({
+        id: 'spesa_' + Date.now(),
+        articleId,
         marketId,
-        nodeId,
+        qty,
         checked: false
       });
 
-      nameInput.value = '';
       qtyInput.value = '';
       saveState();
     });
 
+    function toggleSpesaItem(id) {
+      const item = state.spesaList.find(s => s.id === id);
+      if (item) {
+        item.checked = !item.checked;
+        saveState();
+      }
+    }
+
+    function deleteSpesaItem(id) {
+      state.spesaList = state.spesaList.filter(s => s.id !== id);
+      saveState();
+    }
+
     document.getElementById('clear-checked-btn').addEventListener('click', () => {
-      state.items = state.items.filter(i => !i.checked);
+      state.spesaList = state.spesaList.filter(s => !s.checked);
       saveState();
     });
 
@@ -992,7 +1123,6 @@
       cityInput.value = '';
       saveState();
 
-      // Seleziona automaticamente il nuovo supermercato nel builder
       const builderSelect = document.getElementById('builder-market-select');
       if (builderSelect) {
         builderSelect.value = newMarketId;
@@ -1002,7 +1132,10 @@
 
     function deleteMarket(marketId) {
       state.markets = state.markets.filter(m => m.id !== marketId);
-      state.items = state.items.filter(i => i.marketId !== marketId);
+      state.spesaList = state.spesaList.filter(s => s.marketId !== marketId);
+      state.articles.forEach(art => {
+        if (art.locations) delete art.locations[marketId];
+      });
       if (state.activeRunMarketId === marketId) {
         state.activeRunMarketId = state.markets.length > 0 ? state.markets[0].id : null;
       }
@@ -1020,7 +1153,6 @@
       const market = state.markets.find(m => m.id === marketId);
       if (!market) return;
 
-      // Posizionamento ordinato a griglia così i nodi non si sovrappongono mai
       const customCount = market.nodes.filter(n => !n.fixed).length;
       const cols = 4;
       const col = customCount % cols;
@@ -1036,7 +1168,6 @@
         y
       };
 
-      // Aggiunge il nodo isolato: i collegamenti si tracciano dal modale
       market.nodes.push(newNode);
       saveState();
     }
@@ -1047,7 +1178,11 @@
 
       market.nodes = market.nodes.filter(n => n.id !== nodeId);
       market.edges = market.edges.filter(([a, b]) => a !== nodeId && b !== nodeId);
-      state.items = state.items.filter(i => !(i.marketId === marketId && i.nodeId === nodeId));
+      state.articles.forEach(art => {
+        if (art.locations && art.locations[marketId] === nodeId) {
+          delete art.locations[marketId];
+        }
+      });
       saveState();
     }
 
@@ -1070,19 +1205,6 @@
         document.getElementById(`view-${btn.dataset.tab}`).classList.add('active');
       });
     });
-
-    function toggleItem(id) {
-      const item = state.items.find(i => i.id === id);
-      if (item) {
-        item.checked = !item.checked;
-        saveState();
-      }
-    }
-
-    function deleteItem(id) {
-      state.items = state.items.filter(i => i.id !== id);
-      saveState();
-    }
 
     function escapeHtml(str) {
       return String(str)
