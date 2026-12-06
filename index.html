@@ -781,6 +781,7 @@
       spesaList: [],
       activeRunMarketId: null,
       activeEditorMarketId: null,
+      routeProgressByMarket: {},
       language: 'it'
     };
 
@@ -807,6 +808,7 @@
             spesaList: parsed.spesaList || [],
             activeRunMarketId: parsed.activeRunMarketId || null,
             activeEditorMarketId: null,
+            routeProgressByMarket: parsed.routeProgressByMarket || {},
             language: parsed.language || 'it'
           };
         }
@@ -1010,53 +1012,32 @@
     function computeMarketRoute(marketId) {
       const market = state.markets.find(m => m.id === marketId);
       if (!market || !Array.isArray(market.nodes) || market.nodes.length === 0) {
-        return {
-          orderedTargetNodes: [],
-          originNodeId: null,
-          previousNodeId: null
-        };
+        return { orderedTargetNodes: [], originNodeId: null, previousNodeId: null };
       }
 
       updateMarketNodeCoordinates(market);
-
       const adj = getMarketAdjacency(market);
       const validNodeIds = new Set(market.nodes.map(n => n.id));
-
       const startNode = market.nodes.find(n => n.fixed === 'start');
       const endNode = market.nodes.find(n => n.fixed === 'end');
       const startNodeId = startNode ? startNode.id : market.nodes[0].id;
       const endNodeId = endNode ? endNode.id : null;
 
-      // Raggruppa gli articoli non spuntati per reparto.
-      // Più articoli nello stesso reparto richiedono una sola tappa.
-      const uncheckedSpesa = state.spesaList.filter(item => !item.checked);
-      const targetNodeIdsSet = new Set();
-
-      for (const item of uncheckedSpesa) {
+      // Solo i reparti con articoli ancora da comprare sono tappe obbligatorie.
+      const requiredSet = new Set();
+      for (const item of state.spesaList.filter(item => !item.checked)) {
         if (!item.articleId) continue;
         const article = state.articles.find(a => a.id === item.articleId);
         const nodeId = article?.locations?.[marketId];
-        if (nodeId && validNodeIds.has(nodeId)) {
-          targetNodeIdsSet.add(nodeId);
-        }
+        if (nodeId && validNodeIds.has(nodeId)) requiredSet.add(nodeId);
+      }
+      if (requiredSet.size === 0) {
+        return { orderedTargetNodes: [], originNodeId: startNodeId, previousNodeId: null };
       }
 
-      if (targetNodeIdsSet.size === 0) {
-        return {
-          orderedTargetNodes: [],
-          originNodeId: startNodeId,
-          previousNodeId: null
-        };
-      }
-
-      // La posizione corrente è l'ultimo reparto spuntato.
-      // Il precedente è l'ultimo reparto distinto visitato prima,
-      // non semplicemente l'articolo spuntato prima (potrebbe
-      // appartenere allo stesso reparto).
       const checkedSpesa = state.spesaList
         .filter(item => item.checked && item.checkedAt)
         .sort((a, b) => b.checkedAt - a.checkedAt);
-
       function getItemNodeId(item) {
         if (!item?.articleId) return null;
         const article = state.articles.find(a => a.id === item.articleId);
@@ -1064,64 +1045,99 @@
         return id && validNodeIds.has(id) ? id : null;
       }
 
-      let originNodeId = null;
-      let previousNodeId = null;
+      // La posizione fisica salvata ha precedenza sulla cronologia degli
+      // articoli spuntati: deselezionare o rimuovere un articolo non deve
+      // teletrasportare l'utente a un reparto visitato in precedenza.
+      const progress = state.routeProgressByMarket?.[marketId];
+      const savedCurrentIsValid = progress?.currentNodeId &&
+        validNodeIds.has(progress.currentNodeId);
 
-      for (const item of checkedSpesa) {
-        const id = getItemNodeId(item);
-        if (!id) continue;
-
-        if (!originNodeId) {
-          originNodeId = id;
-        } else if (id !== originNodeId) {
-          previousNodeId = id;
-          break;
+      let originNodeId = savedCurrentIsValid ? progress.currentNodeId : null;
+      if (!originNodeId) {
+        for (const item of checkedSpesa) {
+          originNodeId = getItemNodeId(item);
+          if (originNodeId) break;
         }
       }
-
       if (!originNodeId) originNodeId = startNodeId;
 
-      // Conserva l’insieme originale per contare anche eventuali
-      // ritorni al reparto obbligatorio da cui l’utente è già partito.
-      const allRequiredTargetIds = new Set(targetNodeIdsSet);
+      // Il nodo precedente è quello realmente lasciato per arrivare qui.
+      // Non viene dedotto dal reparto dell'articolo spuntato prima.
+      const previousNodeId = savedCurrentIsValid
+        ? (progress.previousNodeId ?? null)
+        : null;
 
-      // Se il reparto corrente è anche una tappa richiesta, va mostrato
-      // come prima tappa (distanza zero), ma non va cercato nuovamente.
-      const originIsRequired = targetNodeIdsSet.has(originNodeId);
-      targetNodeIdsSet.delete(originNodeId);
-
-      if (targetNodeIdsSet.size === 0) {
-        return {
-          orderedTargetNodes: originIsRequired ? [originNodeId] : [],
-          originNodeId,
-          previousNodeId
-        };
+      const legCache = new Map();
+      function getLeg(from, to, previous) {
+        const key = JSON.stringify([previous ?? null, from, to]);
+        if (!legCache.has(key)) {
+          legCache.set(key, bfsShortestPathWithNoBacktrack(from, to, previous, adj));
+        }
+        return legCache.get(key);
       }
 
-      // Calcola una volta sola i cammini minimi fra i nodi.
-      const nodeIds = market.nodes.map(node => node.id);
-      const allPairsPaths = buildAllPairsPaths(nodeIds, adj);
+      // Simula un unico percorso continuo. Ogni tratta eredita gli ultimi
+      // due nodi della precedente: l'inversione immediata è sempre vietata.
+      // La priorità è: meno archi, poi meno ripetizioni dei reparti obbligatori.
+      // Se serve, è quindi preferibile ripassare da un reparto obbligatorio
+      // già visitato piuttosto che invertire subito la direzione.
+      // Un reparto obbligatorio attraversato prima della sua destinazione
+      // viene considerato già visitato.
+      function buildContinuousRoute(order) {
+        let current = originNodeId;
+        let previous = previousNodeId;
+        let distance = 0;
+        let repeats = 0;
+        const seenRequired = new Set();
+        const orderedTargets = [];
+        const fullPath = [originNodeId];
+        if (requiredSet.has(originNodeId)) {
+          seenRequired.add(originNodeId);
+          orderedTargets.push(originNodeId);
+        }
 
-      // Prima costruisce un ordine greedy usando la distanza reale
-      // del grafo e rispettando il nodo precedente nel primo passo.
-      // Ogni nodo obbligatorio compare una sola volta nell'ordine.
-      const remaining = new Set(targetNodeIdsSet);
+        const destinations = order.slice();
+        const routeEnd = endNodeId && endNodeId !== originNodeId && !requiredSet.has(endNodeId)
+          ? endNodeId : null;
+        if (routeEnd) destinations.push(routeEnd);
+
+        for (const destination of destinations) {
+          if (requiredSet.has(destination) && seenRequired.has(destination)) continue;
+          if (destination === current) continue;
+          const path = getLeg(current, destination, previous);
+          if (!path) return { distance: Infinity, repeats: Infinity, orderedTargets, fullPath, unreachable: destination };
+          for (let i = 1; i < path.length; i++) {
+            const nodeId = path[i];
+            fullPath.push(nodeId);
+            if (requiredSet.has(nodeId)) {
+              if (seenRequired.has(nodeId)) repeats++;
+              else {
+                seenRequired.add(nodeId);
+                orderedTargets.push(nodeId);
+              }
+            }
+          }
+          distance += path.length - 1;
+          if (path.length > 1) previous = path[path.length - 2];
+          current = destination;
+        }
+        return { distance, repeats, orderedTargets, fullPath, unreachable: null };
+      }
+
+      // Greedy continuo: rimuove anche i target obbligatori incontrati lungo
+      // il tragitto, così non vengono visitati di nuovo inutilmente.
+      const remaining = new Set(requiredSet);
+      remaining.delete(originNodeId);
       const greedyOrder = [];
       let current = originNodeId;
       let previous = previousNodeId;
-
       while (remaining.size > 0) {
         let bestTarget = null;
         let bestPath = null;
         let bestDistance = Infinity;
-
         for (const targetId of remaining) {
-          const path = bfsShortestPathWithNoBacktrack(
-            current, targetId, previous, adj
-          );
-
+          const path = getLeg(current, targetId, previous);
           if (!path) continue;
-
           const distance = path.length - 1;
           if (distance < bestDistance) {
             bestDistance = distance;
@@ -1129,111 +1145,53 @@
             bestPath = path;
           }
         }
-
-        // Restano solo reparti non raggiungibili rispettando i vincoli.
         if (bestTarget === null) break;
-
-        greedyOrder.push(bestTarget);
-        remaining.delete(bestTarget);
-
-        if (bestPath.length > 1) {
-          previous = bestPath[bestPath.length - 2];
+        for (let i = 1; i < bestPath.length; i++) {
+          const nodeId = bestPath[i];
+          if (remaining.has(nodeId)) {
+            greedyOrder.push(nodeId);
+            remaining.delete(nodeId);
+          }
         }
+        if (bestPath.length > 1) previous = bestPath[bestPath.length - 2];
         current = bestTarget;
       }
 
-      // Miglioramento 2-opt dell'ordine: riduce la lunghezza totale
-      // stimata senza enumerare tutte le permutazioni (che diventano
-      // ingestibili con 15-30 tappe). Il nodo casse resta in fondo.
-      // A parità di distanza, privilegia cammini che attraversano meno
-      // volte reparti obbligatori già incontrati.
-      const requiredSet = allRequiredTargetIds;
-      const routeEnd = endNodeId && endNodeId !== originNodeId &&
-        !requiredSet.has(endNodeId) ? endNodeId : null;
-
-      function evaluateOrder(order) {
-        const sequence = [originNodeId, ...order];
-        if (routeEnd) sequence.push(routeEnd);
-
-        let totalDistance = 0;
-        let repeatedRequired = 0;
-        const seenRequired = new Set();
-
-        if (requiredSet.has(originNodeId)) {
-          seenRequired.add(originNodeId);
-        }
-
-        for (let i = 0; i < sequence.length - 1; i++) {
-          const from = sequence[i];
-          const to = sequence[i + 1];
-          const path = allPairsPaths.get(from)?.get(to);
-
-          if (!path) return { distance: Infinity, repeats: Infinity };
-
-          totalDistance += path.length - 1;
-
-          // Escludiamo il primo nodo: è già stato conteggiato
-          // nella tratta precedente.
-          for (let j = 1; j < path.length; j++) {
-            const nodeId = path[j];
-            if (!requiredSet.has(nodeId)) continue;
-
-            if (seenRequired.has(nodeId)) {
-              repeatedRequired++;
-            } else {
-              seenRequired.add(nodeId);
-            }
-          }
-        }
-
-        return { distance: totalDistance, repeats: repeatedRequired };
-      }
-
-      let optimizedOrder = greedyOrder.filter(id => id !== originNodeId);
-      let bestScore = evaluateOrder(optimizedOrder);
-
-      // Numero di passate limitato: costo prevedibile su smartphone.
-      // Si accettano solo miglioramenti lessicografici:
-      // prima meno archi, poi meno ripetizioni dei reparti obbligatori.
+      let optimizedOrder = greedyOrder.slice();
+      let bestRoute = buildContinuousRoute(optimizedOrder);
+      // 2-opt euristico, sempre rivalutato sul percorso continuo effettivo.
+      // Prima minimizza gli archi; a parità, minimizza le ripetizioni obbligatorie.
       for (let pass = 0; pass < 3; pass++) {
         let improved = false;
-
         for (let i = 0; i < optimizedOrder.length - 1; i++) {
           for (let j = i + 1; j < optimizedOrder.length; j++) {
             const candidate = optimizedOrder.slice();
             const reversed = candidate.slice(i, j + 1).reverse();
             candidate.splice(i, reversed.length, ...reversed);
-
-            const score = evaluateOrder(candidate);
-            const isBetter =
-              score.distance < bestScore.distance ||
-              (
-                score.distance === bestScore.distance &&
-                score.repeats < bestScore.repeats
-              );
-
+            const score = buildContinuousRoute(candidate);
+            const isBetter = score.distance < bestRoute.distance ||
+              (score.distance === bestRoute.distance && score.repeats < bestRoute.repeats);
             if (isBetter) {
               optimizedOrder = candidate;
-              bestScore = score;
+              bestRoute = score;
               improved = true;
             }
           }
         }
-
         if (!improved) break;
       }
 
+      const visited = new Set(bestRoute.orderedTargets);
+      const unreachableTargetNodeIds = [...requiredSet].filter(id => !visited.has(id));
       return {
-        orderedTargetNodes: originIsRequired
-          ? [originNodeId, ...optimizedOrder]
-          : optimizedOrder,
+        orderedTargetNodes: bestRoute.orderedTargets,
         originNodeId,
         previousNodeId,
-        unreachableTargetNodeIds: [...remaining]
+        unreachableTargetNodeIds,
+        plannedPathNodeIds: bestRoute.fullPath
       };
     }
 
-        // ==========================================
     // 3. UI RENDERING
     // ==========================================
     function renderAll() {
@@ -1410,6 +1368,7 @@
         s.checked = false;
         delete s.checkedAt;
       });
+      state.routeProgressByMarket = {};
       saveState();
     }
 
@@ -1797,11 +1756,34 @@
 
     function toggleSpesaItem(id) {
       const item = state.spesaList.find(s => s.id === id);
-      if (item) {
-        item.checked = !item.checked;
-        item.checkedAt = item.checked ? Date.now() : 0;
-        saveState();
+      if (!item) return;
+
+      const marketId = state.activeRunMarketId;
+      const market = state.markets.find(m => m.id === marketId);
+      const article = item.articleId ? state.articles.find(a => a.id === item.articleId) : null;
+      const targetNodeId = article?.locations?.[marketId];
+
+      // Quando si spunta un articolo, memorizza il nodo appena lasciato:
+      // servirà a impedire il ritorno immediato nella successiva ricalcolazione.
+      if (!item.checked && market && targetNodeId && market.nodes.some(n => n.id === targetNodeId)) {
+        const route = computeMarketRoute(marketId);
+        const path = bfsShortestPathWithNoBacktrack(
+          route.originNodeId, targetNodeId, route.previousNodeId, getMarketAdjacency(market)
+        );
+        if (path) {
+          if (!state.routeProgressByMarket) state.routeProgressByMarket = {};
+          const existing = state.routeProgressByMarket[marketId];
+          state.routeProgressByMarket[marketId] = {
+            currentNodeId: targetNodeId,
+            previousNodeId: path.length > 1 ? path[path.length - 2] :
+              (existing?.currentNodeId === targetNodeId ? (existing.previousNodeId ?? null) : (route.previousNodeId ?? null))
+          };
+        }
       }
+
+      item.checked = !item.checked;
+      item.checkedAt = item.checked ? Date.now() : 0;
+      saveState();
     }
 
     function deleteSpesaItem(id) {
