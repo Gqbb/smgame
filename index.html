@@ -773,7 +773,7 @@
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v34_state';
+    const STORAGE_KEY = 'krillcart_v35_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -797,7 +797,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v33_state') || localStorage.getItem('krillcart_v32_state') || localStorage.getItem('krillcart_v31_state');
+          raw = localStorage.getItem('krillcart_v34_state') || localStorage.getItem('krillcart_v33_state') || localStorage.getItem('krillcart_v32_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -869,7 +869,7 @@
     }
 
     // =========================================================
-    // 2. FLUID SERPENTINE ROUTING ENGINE WITH NO-U-TURN (v34)
+    // 2. EXACT USER ALGORITHM: findBestPath
     // =========================================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -906,32 +906,96 @@
       });
     }
 
-    // Prevents immediate U-turn (returning to the exact previous node), but allows revisiting past corridors/aisles
-    function bfsShortestPathWithNoBacktrack(startId, endId, prevNodeId, adj) {
-      if (startId === endId) return [startId];
-      const queue = [{ path: [startId], prev: prevNodeId }];
-      const visitedInThisSearch = new Set([startId]);
+    function findBestPath(graph, start, end, requiredNodes) {
+        const required = new Set(requiredNodes);
 
-      while (queue.length > 0) {
-        const { path, prev } = queue.shift();
-        const curr = path[path.length - 1];
-
-        if (curr === endId) return path;
-
-        for (const neighbor of (adj[curr] || [])) {
-          // Strictly forbid immediate U-turn (going back to the node we just stepped from)
-          if (neighbor === prev && path.length > 1) continue;
-
-          if (!visitedInThisSearch.has(neighbor)) {
-            visitedInThisSearch.add(neighbor);
-            queue.push({
-              path: [...path, neighbor],
-              prev: curr
-            });
-          }
+        const initialVisited = new Set();
+        if (required.has(start)) {
+            initialVisited.add(start);
         }
-      }
-      return [startId, endId];
+
+        const queue = [{
+            current: start,
+            previous: null,
+            visitedRequired: initialVisited,
+            path: [start],
+            repetitions: 0
+        }];
+
+        let bestPath = null;
+        let bestRepetitions = Infinity;
+        let bestLength = Infinity;
+
+        while (queue.length > 0) {
+            const state = queue.shift();
+
+            if (state.path.length - 1 > bestLength) {
+                break;
+            }
+
+            if (
+                state.current === end &&
+                state.visitedRequired.size === required.size
+            ) {
+                if (
+                    state.path.length - 1 < bestLength ||
+                    (
+                        state.path.length - 1 === bestLength &&
+                        state.repetitions < bestRepetitions
+                    )
+                ) {
+                    bestPath = state.path;
+                    bestLength = state.path.length - 1;
+                    bestRepetitions = state.repetitions;
+                }
+
+                continue;
+            }
+
+            const neighbors = graph[state.current] || [];
+
+            for (const next of neighbors) {
+                // Vietato tornare al nodo immediatamente precedente.
+                if (next === state.previous) {
+                    continue;
+                }
+
+                const newVisited = new Set(state.visitedRequired);
+                let newRepetitions = state.repetitions;
+
+                if (required.has(next)) {
+                    if (newVisited.has(next)) {
+                        newRepetitions++;
+                    } else {
+                        newVisited.add(next);
+                    }
+                }
+
+                const newLength = state.path.length;
+
+                if (newLength > bestLength) {
+                    continue;
+                }
+
+                queue.push({
+                    current: next,
+                    previous: state.current,
+                    visitedRequired: newVisited,
+                    path: [...state.path, next],
+                    repetitions: newRepetitions
+                });
+            }
+        }
+
+        if (!bestPath) {
+            return null;
+        }
+
+        return {
+            path: bestPath,
+            steps: bestLength,
+            requiredNodeRepetitions: bestRepetitions
+        };
     }
 
     function computeMarketRoute(marketId) {
@@ -939,7 +1003,7 @@
       if (!market || market.nodes.length === 0) return { orderedTargetNodes: [], originNodeId: null };
 
       updateMarketNodeCoordinates(market);
-      const adj = getMarketAdjacency(market);
+      const graph = getMarketAdjacency(market);
 
       const startNode = market.nodes.find(n => n.fixed === 'start');
       const endNode = market.nodes.find(n => n.fixed === 'end');
@@ -947,27 +1011,26 @@
       const endNodeId = endNode ? endNode.id : null;
 
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
+      const requiredNodes = [];
       const targetNodeIdsSet = new Set();
       uncheckedSpesa.forEach(s => {
         if (s.articleId) {
           const art = state.articles.find(a => a.id === s.articleId);
           if (art && art.locations && art.locations[marketId]) {
-            targetNodeIdsSet.add(art.locations[marketId]);
+            const nId = art.locations[marketId];
+            if (!targetNodeIdsSet.has(nId)) {
+              targetNodeIdsSet.add(nId);
+              requiredNodes.push(nId);
+            }
           }
         }
       });
-
-      if (targetNodeIdsSet.size === 0) {
-        return { orderedTargetNodes: [], originNodeId: startNodeId };
-      }
 
       const checkedSpesa = state.spesaList
         .filter(s => s.checked && s.checkedAt)
         .sort((a, b) => b.checkedAt - a.checkedAt);
 
       let originNodeId = null;
-      let prevNodeId = null;
-
       if (checkedSpesa.length > 0) {
         const lastChecked = checkedSpesa[0];
         if (lastChecked.articleId) {
@@ -976,56 +1039,36 @@
             originNodeId = art.locations[marketId];
           }
         }
-        if (checkedSpesa.length > 1) {
-          const prevChecked = checkedSpesa[1];
-          if (prevChecked.articleId) {
-            const artPrev = state.articles.find(a => a.id === prevChecked.articleId);
-            if (artPrev && artPrev.locations && artPrev.locations[marketId]) {
-              prevNodeId = artPrev.locations[marketId];
-            }
-          }
-        }
       }
-
       if (!originNodeId) {
         originNodeId = startNodeId;
       }
 
-      // Generate multiple candidate paths and select the most efficient serpentine route
-      const orderedTargetNodes = [];
-      let currentLoc = originNodeId;
-      let currentPrev = prevNodeId;
+      if (requiredNodes.length === 0) {
+        return { orderedTargetNodes: [], originNodeId };
+      }
 
-      while (targetNodeIdsSet.size > 0) {
-        let nearestTarget = null;
-        let shortestPathLen = Infinity;
-        let bestPath = null;
+      const targetEnd = endNodeId || requiredNodes[requiredNodes.length - 1];
 
-        targetNodeIdsSet.forEach(targetId => {
-          const path = bfsShortestPathWithNoBacktrack(currentLoc, targetId, currentPrev, adj);
-          if (path.length < shortestPathLen) {
-            shortestPathLen = path.length;
-            nearestTarget = targetId;
-            bestPath = path;
+      // Execute findBestPath
+      const result = findBestPath(graph, originNodeId, targetEnd, requiredNodes);
+
+      if (result && result.path) {
+        const orderedTargetNodes = [];
+        result.path.forEach((nId, idx) => {
+          if (idx > 0 && (requiredNodes.includes(nId) || nId === endNodeId)) {
+            if (!orderedTargetNodes.includes(nId)) {
+              orderedTargetNodes.push(nId);
+            }
           }
         });
-
-        if (nearestTarget && bestPath) {
-          orderedTargetNodes.push(nearestTarget);
-          targetNodeIdsSet.delete(nearestTarget);
-          currentPrev = bestPath.length > 1 ? bestPath[bestPath.length - 2] : currentLoc;
-          currentLoc = nearestTarget;
-        } else {
-          break;
+        if (endNodeId && result.path[result.path.length - 1] === endNodeId && !orderedTargetNodes.includes(endNodeId)) {
+          orderedTargetNodes.push(endNodeId);
         }
+        return { orderedTargetNodes, originNodeId };
       }
 
-      // Ensure the final step targets the checkout/end node if configured
-      if (endNodeId && orderedTargetNodes.length > 0 && !orderedTargetNodes.includes(endNodeId)) {
-        // Append end node as final funnel if all shopping targets are cleared
-      }
-
-      return { orderedTargetNodes, originNodeId };
+      return { orderedTargetNodes: requiredNodes, originNodeId };
     }
 
     // ==========================================
@@ -1107,7 +1150,8 @@
       let routePathIds = [];
       if (originNodeId && currentTargetId) {
         const adj = getMarketAdjacency(market);
-        routePathIds = bfsShortestPathWithNoBacktrack(originNodeId, currentTargetId, null, adj);
+        const simpleRoute = findBestPath(adj, originNodeId, currentTargetId, [currentTargetId]);
+        routePathIds = simpleRoute ? simpleRoute.path : [originNodeId, currentTargetId];
       } else if (currentTargetId) {
         routePathIds = [currentTargetId];
       }
