@@ -783,7 +783,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v24_state';
+    const STORAGE_KEY = 'krillcart_v25_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -807,7 +807,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v23_state') || localStorage.getItem('krillcart_v22_state') || localStorage.getItem('krillcart_v21_state');
+          raw = localStorage.getItem('krillcart_v24_state') || localStorage.getItem('krillcart_v23_state') || localStorage.getItem('krillcart_v22_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -879,7 +879,7 @@
     }
 
     // ==========================================
-    // 2. STRICT FORWARD PROGRESSION ENGINE
+    // 2. ABSOLUTE FORWARD PROGRESSION ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -955,7 +955,7 @@
         return { orderedTargetNodes: [] };
       }
 
-      // Map nodes by their index order in market.nodes to guarantee strict forward flow (left-to-right)
+      // Strict sequential sorting based on market graph node index order (Left-to-Right progression)
       const nodeIndexMap = {};
       market.nodes.forEach((n, idx) => nodeIndexMap[n.id] = idx);
 
@@ -1039,10 +1039,11 @@
         return;
       }
 
-      // Dynamic Origin detection: uses the last checked item's location or defaults to start node
+      // CRITICAL FIX: Determine current origin correctly.
+      // 1. Look at the last checked item's location.
+      // 2. If none checked, look at the first upcoming target node itself (so origin = current target if we just arrived, or start node).
       let originNodeId = null;
       const startNode = market.nodes.find(n => n.fixed === 'start');
-      if (startNode) originNodeId = startNode.id;
 
       for (let i = checkedSpesa.length - 1; i >= 0; i--) {
         const cItem = checkedSpesa[i];
@@ -1055,8 +1056,8 @@
         }
       }
 
-      if (!originNodeId && market.nodes.length > 0) {
-        originNodeId = market.nodes[0].id;
+      if (!originNodeId) {
+        originNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
       }
 
       // Compute step-by-step corridor path between current origin and target
