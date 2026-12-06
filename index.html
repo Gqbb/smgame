@@ -491,7 +491,7 @@
           </div>
         </div>
 
-        <button class="btn btn-cyan" style="width:100%; margin-bottom:16px;" onclick="openBatchAssignModal()">+ ASSEGNAZIONE CORSIE</button>
+        <button class="btn btn-cyan" id="btn-batch-assign" style="width:100%; margin-bottom:16px;" onclick="openBatchAssignModal()">+ ASSEGNAZIONE CORSIE</button>
 
         <div class="arcade-box">
           <div class="section-label pixel-font">
@@ -520,14 +520,14 @@
 
         <div class="arcade-box">
           <div class="section-label pixel-font">
-            <span>SUPERMERCATI REGISTRATI</span>
+            <span id="lbl-reg-markets">SUPERMERCATI REGISTRATI</span>
           </div>
           <div id="market-cards-list"></div>
         </div>
       </div>
 
       <div id="builder-editor-view" style="display:none;">
-        <button class="pixel-back-btn pixel-font" onclick="closeMarketEditor()">◄ TORNA ALLA LISTA</button>
+        <button class="pixel-back-btn pixel-font" id="btn-back-market-list" onclick="closeMarketEditor()">◄ TORNA ALLA LISTA</button>
         <div id="market-builder-area"></div>
       </div>
     </section>
@@ -536,18 +536,18 @@
   <!-- BATCH ASSIGN MODAL -->
   <div class="modal-overlay" id="batch-assign-modal">
     <div class="modal-box">
-      <div class="modal-title pixel-font">ASSEGNAZIONE CORSIE</div>
+      <div class="modal-title pixel-font" id="batch-title">ASSEGNAZIONE CORSIE</div>
       
       <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:14px;">
         <div>
-          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;">1. SELEZIONA SUPERMERCATO</label>
+          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;" id="batch-lbl-step1">1. SELEZIONA SUPERMERCATO</label>
           <button class="custom-picker-trigger" id="batch-market-trigger" onclick="openCustomPicker('batchMarket')">
             <span id="batch-market-label">Seleziona supermercato...</span>
             <span>▼</span>
           </button>
         </div>
         <div>
-          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;">2. SELEZIONA CORSIA / REPARTO</label>
+          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;" id="batch-lbl-step2">2. SELEZIONA CORSIA / REPARTO</label>
           <button class="custom-picker-trigger" id="batch-node-trigger" onclick="openCustomPicker('batchNode')">
             <span id="batch-node-label">Seleziona corsia...</span>
             <span>▼</span>
@@ -555,15 +555,15 @@
         </div>
       </div>
 
-      <div style="font-size:9px; color:var(--cyan); margin-bottom:4px;" class="pixel-font">DA ASSEGNARE:</div>
+      <div style="font-size:9px; color:var(--cyan); margin-bottom:4px;" class="pixel-font" id="batch-lbl-unassigned">DA ASSEGNARE:</div>
       <div class="modal-checklist" id="batch-unassigned-checklist"></div>
 
-      <div style="font-size:9px; color:var(--yellow); margin-top:6px; margin-bottom:4px;" class="pixel-font">GIÀ IN QUESTA CORSIA:</div>
+      <div style="font-size:9px; color:var(--yellow); margin-top:6px; margin-bottom:4px;" class="pixel-font" id="batch-lbl-assigned">GIÀ IN QUESTA CORSIA:</div>
       <div class="modal-checklist" id="batch-assigned-checklist" style="border-color:var(--border-dim);"></div>
 
       <div style="display:flex; gap:8px; margin-top:12px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()">CHIUDI</button>
-        <button class="btn btn-green" style="flex:1;" onclick="confirmBatchAssign()">SALVA</button>
+        <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()" id="batch-btn-close">CHIUDI</button>
+        <button class="btn btn-green" style="flex:1;" onclick="confirmBatchAssign()" id="batch-btn-save">SALVA</button>
       </div>
     </div>
   </div>
@@ -571,20 +571,20 @@
   <!-- EDIT NODE MODAL -->
   <div class="modal-overlay" id="edit-node-modal">
     <div class="modal-box">
-      <div class="modal-title pixel-font">MODIFICA REPARTO</div>
+      <div class="modal-title pixel-font" id="edit-node-title">MODIFICA REPARTO</div>
       <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
         <div>
-          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;">NOME REPARTO</label>
+          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;" id="edit-node-lbl-name">NOME REPARTO</label>
           <input type="text" id="edit-node-name-input" />
         </div>
         <div>
-          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;">CARTELLO / CATEGORIE</label>
+          <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;" id="edit-node-lbl-desc">CARTELLO / CATEGORIE</label>
           <input type="text" id="edit-node-desc-input" />
         </div>
       </div>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeEditNodeModal()">ANNULLA</button>
-        <button class="btn btn-green" style="flex:1;" onclick="saveNodeEdit()">SALVA</button>
+        <button class="btn btn-pink" style="flex:1;" onclick="closeEditNodeModal()" id="edit-node-btn-cancel">ANNULLA</button>
+        <button class="btn btn-green" style="flex:1;" onclick="saveNodeEdit()" id="edit-node-btn-save">SALVA</button>
       </div>
     </div>
   </div>
@@ -623,21 +623,21 @@
   <!-- SORT NODES MODAL -->
   <div class="modal-overlay" id="sort-nodes-modal">
     <div class="modal-box">
-      <div class="modal-title pixel-font">ORDINA REPARTI</div>
+      <div class="modal-title pixel-font" id="sort-modal-title">ORDINA REPARTI</div>
       <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
-        <button class="btn" onclick="sortMarketNodes('alpha')">AZ — Ordine Alfabetico</button>
-        <button class="btn" onclick="openCustomSortView()">Ordine Personalizzato (Sposta su/giù)</button>
+        <button class="btn" onclick="sortMarketNodes('alpha')" id="sort-btn-alpha">AZ — Ordine Alfabetico</button>
+        <button class="btn" onclick="openCustomSortView()" id="sort-btn-custom">Ordine Personalizzato (Sposta su/giù)</button>
       </div>
-      <button class="btn btn-pink" style="width:100%;" onclick="closeSortModal()">CHIUDI</button>
+      <button class="btn btn-pink" style="width:100%;" onclick="closeSortModal()" id="sort-btn-close">CHIUDI</button>
     </div>
   </div>
 
   <!-- CUSTOM SORT REORDER MODAL -->
   <div class="modal-overlay" id="custom-sort-modal">
     <div class="modal-box">
-      <div class="modal-title pixel-font">ORDINE PERSONALIZZATO</div>
+      <div class="modal-title pixel-font" id="custom-sort-title">ORDINE PERSONALIZZATO</div>
       <div class="modal-checklist" id="custom-sort-list" style="max-height:300px;"></div>
-      <button class="btn btn-green" style="width:100%;" onclick="closeCustomSortModal()">FATTO</button>
+      <button class="btn btn-green" style="width:100%;" onclick="closeCustomSortModal()" id="custom-sort-btn-done">FATTO</button>
     </div>
   </div>
 
@@ -650,8 +650,8 @@
       </div>
       <div class="modal-checklist" id="catalog-picker-list" style="max-height:340px;"></div>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeCatalogPickerModal()">ANNULLA</button>
-        <button class="btn btn-green" style="flex:1;" onclick="confirmCatalogPickerSelection()">AGGIUNGI ALLA SPESA</button>
+        <button class="btn btn-pink" style="flex:1;" onclick="closeCatalogPickerModal()" id="cat-picker-btn-cancel">ANNULLA</button>
+        <button class="btn btn-green" style="flex:1;" onclick="confirmCatalogPickerSelection()" id="cat-picker-btn-add">AGGIUNGI ALLA SPESA</button>
       </div>
     </div>
   </div>
@@ -713,6 +713,18 @@
         newMarket: "+ NUOVO SUPERMERCATO",
         marketNamePlaceholder: "Nome",
         marketCityPlaceholder: "Città / Luogo",
+        regMarkets: "SUPERMERCATI REGISTRATI",
+        backMarketList: "◄ TORNA ALLA LISTA",
+        batchAssignBtn: "+ ASSEGNAZIONE CORSIE",
+        batchTitle: "ASSEGNAZIONE CORSIE",
+        batchStep1: "1. SELEZIONA SUPERMERCATO",
+        batchStep2: "2. SELEZIONA CORSIA / REPARTO",
+        batchUnassigned: "DA ASSEGNARE:",
+        batchAssigned: "GIÀ IN QUESTA CORSIA:",
+        editNodeTitle: "MODIFICA REPARTO",
+        editNodeName: "NOME REPARTO",
+        editNodeDesc: "CARTELLO / CATEGORIE",
+        connectTitle: "COLLEGA REPARTO",
         modalCancel: "ANNULLA",
         modalSave: "SALVA LINK",
         modalClose: "CHIUDI",
@@ -741,7 +753,36 @@
         noMarketsAvailable: "Nessun supermercato disponibile",
         noArticlesAvailable: "Nessun articolo nel catalogo",
         catPickerTitle: "SCEGLI DAL CATALOGO",
-        searchArticlePlaceholder: "Cerca articolo..."
+        searchArticlePlaceholder: "Cerca articolo...",
+        preferredTitle: "PERCORSO PREFERENZIALE GUIDATO",
+        preferredDesc: "Imposta l'ordine ideale di visita. L'app seguirà questa sequenza saltando i reparti non necessari.",
+        addPreferredBtn: "+ AGGIUNGI TAPPA",
+        preferredEmpty: "Nessuna tappa preferita. Verrà usato l'ordine automatico.",
+        newNodeTitle: "+ AGGIUNGI CORSIA O REPARTO SPECIALE",
+        newNodeNamePlaceholder: "Nome",
+        newNodeDescPlaceholder: "Cartello / Categorie",
+        structLabel: "STRUTTURA & COLLEGAMENTI",
+        sortBtn: "ORDINA",
+        sortModalTitle: "ORDINA REPARTI",
+        sortAlpha: "AZ — Ordine Alfabetico",
+        sortCustom: "Ordine Personalizzato (Sposta su/giù)",
+        customSortTitle: "ORDINE PERSONALIZZATO",
+        customSortDone: "FATTO",
+        legendStartEnd: "INGRESSO/CASSE",
+        legendConnected: "COLLEGATO",
+        legendIsolated: "ISOLATO",
+        modifyLinkText: "Modifica >",
+        aislesLabel: "Reparti/Nodi:",
+        edgesLabel: "Collegamenti/Rami:",
+        freeArticle: "Articolo libero",
+        catalogLabel: "Catalogo",
+        removeBtn: "RIMUOVI",
+        noUnassigned: "Nessun articolo non assegnato.",
+        noAssignedInNode: "Nessun articolo in questa corsia.",
+        itemNotFound: "Nessun articolo trovato",
+        backupImportSuccess: "Backup importato con successo!",
+        backupImportInvalid: "File JSON non valido.",
+        backupImportError: "Errore nella lettura del file JSON."
       },
       en: {
         subtitle: "Multi-Market Graph Navigator",
@@ -766,6 +807,18 @@
         newMarket: "+ NEW SUPERMARKET",
         marketNamePlaceholder: "Name",
         marketCityPlaceholder: "City / Location",
+        regMarkets: "REGISTERED SUPERMARKETS",
+        backMarketList: "◄ BACK TO LIST",
+        batchAssignBtn: "+ BATCH ASSIGN AISLES",
+        batchTitle: "BATCH ASSIGN AISLES",
+        batchStep1: "1. SELECT SUPERMARKET",
+        batchStep2: "2. SELECT AISLE / SECTION",
+        batchUnassigned: "UNASSIGNED:",
+        batchAssigned: "ALREADY IN THIS AISLE:",
+        editNodeTitle: "EDIT SECTION",
+        editNodeName: "SECTION NAME",
+        editNodeDesc: "SIGN / CATEGORIES",
+        connectTitle: "CONNECT SECTION",
         modalCancel: "CANCEL",
         modalSave: "SAVE LINKS",
         modalClose: "CLOSE",
@@ -794,11 +847,40 @@
         noMarketsAvailable: "No supermarkets available",
         noArticlesAvailable: "No items in catalog",
         catPickerTitle: "PICK FROM CATALOG",
-        searchArticlePlaceholder: "Search item..."
+        searchArticlePlaceholder: "Search item...",
+        preferredTitle: "GUIDED PREFERRED ROUTE",
+        preferredDesc: "Set the ideal visiting order. The app will follow this sequence while skipping unnecessary aisles.",
+        addPreferredBtn: "+ ADD STOP",
+        preferredEmpty: "No preferred stops. Automatic ordering will be used.",
+        newNodeTitle: "+ ADD AISLE OR SPECIAL SECTION",
+        newNodeNamePlaceholder: "Name",
+        newNodeDescPlaceholder: "Sign / Categories",
+        structLabel: "STRUCTURE & CONNECTIONS",
+        sortBtn: "SORT",
+        sortModalTitle: "SORT SECTIONS",
+        sortAlpha: "AZ — Alphabetical Order",
+        sortCustom: "Custom Order (Move Up/Down)",
+        customSortTitle: "CUSTOM ORDER",
+        customSortDone: "DONE",
+        legendStartEnd: "ENTRANCE/CHECKOUT",
+        legendConnected: "CONNECTED",
+        legendIsolated: "ISOLATED",
+        modifyLinkText: "Edit >",
+        aislesLabel: "Aisles/Nodes:",
+        edgesLabel: "Connections/Edges:",
+        freeArticle: "Free item",
+        catalogLabel: "Catalog",
+        removeBtn: "REMOVE",
+        noUnassigned: "No unassigned items.",
+        noAssignedInNode: "No items in this aisle.",
+        itemNotFound: "No items found",
+        backupImportSuccess: "Backup successfully imported!",
+        backupImportInvalid: "Invalid JSON file.",
+        backupImportError: "Error reading JSON file."
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v37_state';
+    const STORAGE_KEY = 'krillcart_v38_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -823,7 +905,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v36_state') || localStorage.getItem('krillcart_v35_state') || localStorage.getItem('krillcart_v34_state');
+          raw = localStorage.getItem('krillcart_v37_state') || localStorage.getItem('krillcart_v36_state') || localStorage.getItem('krillcart_v35_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -876,8 +958,33 @@
       document.getElementById('lbl-new-market').textContent = t('newMarket');
       document.getElementById('market-name-input').placeholder = t('marketNamePlaceholder');
       document.getElementById('market-city-input').placeholder = t('marketCityPlaceholder');
+      document.getElementById('lbl-reg-markets').textContent = t('regMarkets');
+      document.getElementById('btn-back-market-list').textContent = t('backMarketList');
+      document.getElementById('btn-batch-assign').textContent = t('batchAssignBtn');
+      document.getElementById('batch-title').textContent = t('batchTitle');
+      document.getElementById('batch-lbl-step1').textContent = t('batchStep1');
+      document.getElementById('batch-lbl-step2').textContent = t('batchStep2');
+      document.getElementById('batch-lbl-unassigned').textContent = t('batchUnassigned');
+      document.getElementById('batch-lbl-assigned').textContent = t('batchAssigned');
+      document.getElementById('batch-btn-close').textContent = t('modalClose');
+      document.getElementById('batch-btn-save').textContent = t('modalSave');
+      document.getElementById('edit-node-title').textContent = t('editNodeTitle');
+      document.getElementById('edit-node-lbl-name').textContent = t('editNodeName');
+      document.getElementById('edit-node-lbl-desc').textContent = t('editNodeDesc');
+      document.getElementById('edit-node-btn-cancel').textContent = t('modalCancel');
+      document.getElementById('edit-node-btn-save').textContent = t('modalSave');
       document.getElementById('art-modal-close').textContent = t('modalClose');
       document.getElementById('picker-btn-close').textContent = t('modalClose');
+      document.getElementById('sort-modal-title').textContent = t('sortModalTitle');
+      document.getElementById('sort-btn-alpha').textContent = t('sortAlpha');
+      document.getElementById('sort-btn-custom').textContent = t('sortCustom');
+      document.getElementById('sort-btn-close').textContent = t('modalClose');
+      document.getElementById('custom-sort-title').textContent = t('customSortTitle');
+      document.getElementById('custom-sort-btn-done').textContent = t('customSortDone');
+      document.getElementById('cat-picker-title').textContent = t('catPickerTitle');
+      document.getElementById('catalog-search-input').placeholder = t('searchArticlePlaceholder');
+      document.getElementById('cat-picker-btn-cancel').textContent = t('modalCancel');
+      document.getElementById('cat-picker-btn-add').textContent = t('modalSave');
       document.getElementById('set-title').textContent = t('setTitle');
       document.getElementById('set-lang-lbl').textContent = t('setLang');
       document.getElementById('set-backup-lbl').textContent = t('setBackup');
@@ -885,8 +992,6 @@
       document.getElementById('btn-import').textContent = t('btnImport');
       document.getElementById('set-backup-hint').textContent = t('setHint');
       document.getElementById('set-btn-close').textContent = t('modalClose');
-      document.getElementById('cat-picker-title').textContent = t('catPickerTitle');
-      document.getElementById('catalog-search-input').placeholder = t('searchArticlePlaceholder');
       document.getElementById('language-select').value = state.language || 'it';
     }
 
@@ -1083,7 +1188,6 @@
         return { distance, repeats, orderedTargets, fullPath, unreachable: null };
       }
 
-      // Order based on preferredSequence if available, else greedy fallback
       let optimizedOrder = [];
       if (Array.isArray(market.preferredSequence) && market.preferredSequence.length > 0) {
         const reqOrderMap = new Map();
@@ -1365,12 +1469,12 @@
       } else {
         listEl.innerHTML = state.spesaList.map(item => {
           let name = item.name;
-          let meta = 'Articolo libero';
+          let meta = t('freeArticle');
           if (item.articleId) {
             const art = state.articles.find(a => a.id === item.articleId);
             if (art) {
               name = art.name;
-              meta = 'Catalogo';
+              meta = t('catalogLabel');
             }
           }
           const qtyBadge = item.qty ? ` <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span>` : '';
@@ -1497,7 +1601,7 @@
         .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
 
       if (unassignedArticles.length === 0) {
-        unassignedChecklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">Nessun articolo non assegnato.</div>`;
+        unassignedChecklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">${t('noUnassigned')}</div>`;
       } else {
         unassignedChecklistEl.innerHTML = unassignedArticles.map(art => `
           <label class="modal-check-item">
@@ -1512,12 +1616,12 @@
         .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
 
       if (assignedArticles.length === 0) {
-        assignedChecklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">Nessun articolo in questa corsia.</div>`;
+        assignedChecklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">${t('noAssignedInNode')}</div>`;
       } else {
         assignedChecklistEl.innerHTML = assignedArticles.map(art => `
           <div class="modal-picker-item" style="padding:8px 10px;">
             <span style="font-weight:700; font-size:12px; color:var(--cyan);">${escapeHtml(art.name)}</span>
-            <button class="btn btn-pink btn-sm" style="font-size:7px; padding:4px 8px;" onclick="removeArticleLocationQuick('${art.id}', '${batchSelectedMarketId}')">RIMUOVI</button>
+            <button class="btn btn-pink btn-sm" style="font-size:7px; padding:4px 8px;" onclick="removeArticleLocationQuick('${art.id}', '${batchSelectedMarketId}')">${t('removeBtn')}</button>
           </div>
         `).join('');
       }
@@ -1537,7 +1641,7 @@
       const titleEl = document.getElementById('picker-modal-title');
 
       if (type === 'batchMarket') {
-        titleEl.textContent = "SELEZIONA SUPERMERCATO";
+        titleEl.textContent = t('selectMarketPrompt');
         listEl.innerHTML = state.markets.map(m => `
           <div class="modal-picker-item" onclick="selectBatchMarket('${m.id}')">
             <div>
@@ -1547,7 +1651,7 @@
           </div>
         `).join('');
       } else if (type === 'batchNode') {
-        titleEl.textContent = "SELEZIONA CORSIA / REPARTO";
+        titleEl.textContent = t('batchStep2');
         const market = state.markets.find(m => m.id === batchSelectedMarketId);
         if (!market || market.nodes.length === 0) {
           listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">${t('noRooms')}</div>`;
@@ -1643,7 +1747,7 @@
         .filter(a => a.name.toLowerCase().includes(query));
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:12px;">Nessun articolo trovato</div>`;
+        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:12px;">${t('itemNotFound')}</div>`;
         return;
       }
 
@@ -1810,11 +1914,11 @@
                 <div style="font-weight:700; color:var(--cyan); font-size:14px;">${escapeHtml(m.name)}</div>
                 ${m.city ? `<div style="font-size:11px; color:var(--yellow); margin-top:2px;">📍 ${escapeHtml(m.city)}</div>` : ''}
               </div>
-              <span style="font-size:11px; color:var(--text-muted);">Modifica &gt;</span>
+              <span style="font-size:11px; color:var(--text-muted);">${t('modifyLinkText')}</span>
             </div>
             <div style="display:flex; gap:16px; font-size:10px; color:var(--text-muted); border-top:1px solid var(--border-dim); width:100%; padding-top:8px; margin-top:4px;">
-              <span>Reparti/Nodi: <strong style="color:var(--text-main);">${nodesCount}</strong></span>
-              <span>Collegamenti/Rami: <strong style="color:var(--text-main);">${edgesCount}</strong></span>
+              <span>${t('aislesLabel')} <strong style="color:var(--text-main);">${nodesCount}</strong></span>
+              <span>${t('edgesLabel')} <strong style="color:var(--text-main);">${edgesCount}</strong></span>
             </div>
           </div>
         `;
@@ -1835,7 +1939,7 @@
 
       let prefHtml = '';
       if (market.preferredSequence.length === 0) {
-        prefHtml = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">Nessuna tappa preferita. Verrà usato l'ordine automatico.</div>`;
+        prefHtml = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">${escapeHtml(t('preferredEmpty'))}</div>`;
       } else {
         prefHtml = market.preferredSequence.map((nId, idx) => {
           const nodeName = getMarketNodeLabel(market.id, nId);
@@ -1858,26 +1962,26 @@
             <div class="market-title" style="font-size:15px; color:var(--pink);">CONFIGURA: ${escapeHtml(market.name)}</div>
             ${market.city ? `<div class="market-city-tag">📍 ${escapeHtml(market.city)}</div>` : ''}
           </div>
-          <button class="btn btn-pink btn-sm" onclick="deleteMarket('${market.id}')">ELIMINA</button>
+          <button class="btn btn-pink btn-sm" onclick="deleteMarket('${market.id}')">${escapeHtml(t('deleteBtn'))}</button>
         </div>
 
         <div class="map-viewport" style="background:#060a12; border:1px solid var(--cyan); margin-bottom:16px; position:relative; overflow:hidden;">
           <svg id="builder-graph-svg" viewBox="0 0 640 320" style="width:100%; height:280px; display:block;"></svg>
           <div class="map-legend">
-            <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
-            <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
-            <span><i class="legend-dot" style="background:var(--yellow)"></i>ISOLATO</span>
+            <span><i class="legend-dot" style="background:var(--pink)"></i>${escapeHtml(t('legendStartEnd'))}</span>
+            <span><i class="legend-dot" style="background:var(--cyan)"></i>${escapeHtml(t('legendConnected'))}</span>
+            <span><i class="legend-dot" style="background:var(--yellow)"></i>${escapeHtml(t('legendIsolated'))}</span>
           </div>
         </div>
 
         <!-- PREFERRED PATH SECTION -->
         <div class="arcade-box highlight-cyan" style="margin-bottom:16px;">
           <div class="section-label pixel-font" style="font-size:9px;">
-            <span>PERCORSO PREFERENZIALE GUIDATO</span>
-            <button class="btn btn-cyan btn-sm" onclick="openAddPreferredNodeModal('${market.id}')">+ AGGIUNGI TAPPA</button>
+            <span>${escapeHtml(t('preferredTitle'))}</span>
+            <button class="btn btn-cyan btn-sm" onclick="openAddPreferredNodeModal('${market.id}')">${escapeHtml(t('addPreferredBtn'))}</button>
           </div>
           <div style="font-size:10px; color:var(--text-muted); margin-bottom:10px;">
-            Imposta l'ordine ideale di visita. L'app seguirà questa sequenza saltando i reparti non necessari.
+            ${escapeHtml(t('preferredDesc'))}
           </div>
           <div class="modal-checklist" id="preferred-sequence-list" style="margin-bottom:0; max-height:200px;">
             ${prefHtml}
@@ -1885,19 +1989,19 @@
         </div>
 
         <div class="arcade-box" style="background:var(--bg-deep);">
-          <div class="section-label pixel-font" style="font-size:9px;">+ AGGIUNGI CORSIA O REPARTO SPECIALE</div>
+          <div class="section-label pixel-font" style="font-size:9px;">${escapeHtml(t('newNodeTitle'))}</div>
           <div class="input-row" style="margin-bottom:6px;">
-            <input type="text" id="new-node-name-${market.id}" placeholder="Nome" />
+            <input type="text" id="new-node-name-${market.id}" placeholder="${escapeHtml(t('newNodeNamePlaceholder'))}" />
           </div>
           <div class="input-row" style="margin-bottom:0;">
-            <input type="text" id="new-node-desc-${market.id}" placeholder="Cartello / Categorie" />
-            <button class="btn btn-pink btn-sm" onclick="addNodeToMarket('${market.id}')">AGGIUNGI</button>
+            <input type="text" id="new-node-desc-${market.id}" placeholder="${escapeHtml(t('newNodeDescPlaceholder'))}" />
+            <button class="btn btn-pink btn-sm" onclick="addNodeToMarket('${market.id}')">${escapeHtml(t('btnAdd'))}</button>
           </div>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; margin-bottom:12px;">
-          <div class="section-label pixel-font" style="margin:0;">STRUTTURA & COLLEGAMENTI</div>
-          <button class="btn btn-sm" onclick="openSortModal()">ORDINA</button>
+          <div class="section-label pixel-font" style="margin:0;">${escapeHtml(t('structLabel'))}</div>
+          <button class="btn btn-sm" onclick="openSortModal()">${escapeHtml(t('sortBtn'))}</button>
         </div>
       `;
 
@@ -1924,7 +2028,7 @@
               ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
               <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
               <div class="edge-tags">
-                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
+                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${escapeHtml(t('isolatedNode'))}</span>` : ''}
                 ${connectedIds.map(targetId => `
                   <span class="edge-tag">
                     ${escapeHtml(getMarketNodeLabel(market.id, targetId))}
@@ -1933,8 +2037,8 @@
                 `).join('')}
               </div>
               <div style="display:flex; gap:8px; margin-top:6px;" onclick="event.stopPropagation()">
-                <button class="btn btn-sm" style="flex:1;" onclick="openConnectModal('${market.id}', '${node.id}')">${t('linksBtn')}</button>
-                ${!node.fixed ? `<button class="btn btn-pink btn-sm" style="flex:1;" onclick="deleteNodeFromMarket('${market.id}', '${node.id}')">${t('deleteBtn')}</button>` : ''}
+                <button class="btn btn-sm" style="flex:1;" onclick="openConnectModal('${market.id}', '${node.id}')">${escapeHtml(t('linksBtn'))}</button>
+                ${!node.fixed ? `<button class="btn btn-pink btn-sm" style="flex:1;" onclick="deleteNodeFromMarket('${market.id}', '${node.id}')">${escapeHtml(t('deleteBtn'))}</button>` : ''}
               </div>
             </div>
           `;
@@ -2171,7 +2275,7 @@
       if (!market) return;
 
       const sourceNode = market.nodes.find(n => n.id === sourceNodeId);
-      document.getElementById('modal-title-text').textContent = `COLLEGA: ${sourceNode.name}`;
+      document.getElementById('modal-title-text').textContent = `${t('connectTitle')}: ${sourceNode.name}`;
 
       const connectedIds = market.edges
         .filter(([a, b]) => a === sourceNodeId || b === sourceNodeId)
@@ -2251,12 +2355,12 @@
               state = imported;
               saveState();
               closeSettingsModal();
-              alert("Backup importato con successo!");
+              alert(t('backupImportSuccess'));
             } else {
-              alert("File JSON non valido.");
+              alert(t('backupImportInvalid'));
             }
           } catch (err) {
-            alert("Errore nella lettura del file JSON.");
+            alert(t('backupImportError'));
           }
         };
       }
