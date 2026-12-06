@@ -96,7 +96,7 @@
       text-transform: uppercase;
       transition: all 0.15s ease;
     }
-    .nav-btn:last-child { border-right: none; }
+    .nav-btn.last-child { border-right: none; }
     .nav-btn.active {
       color: var(--pink);
       background: rgba(251, 113, 133, 0.08);
@@ -188,6 +188,7 @@
     .btn:active { transform: scale(0.97); }
     .btn-pink { border-color: var(--pink); color: var(--pink); }
     .btn-green { border-color: var(--green); color: var(--green); }
+    .btn-cyan { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 10px var(--cyan-glow); }
     .btn-sm { padding: 8px 12px; font-size: 8px; }
 
     .pixel-back-btn {
@@ -222,11 +223,6 @@
     }
     .custom-picker-trigger:hover { border-color: var(--cyan); }
 
-    .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 16px; position: relative; overflow: hidden; }
-    .map-viewport svg { width: 100%; height: 280px; display: block; }
-    .map-legend { display: flex; justify-content: space-around; padding: 6px; border-top: 1px solid var(--border-dim); font-size: 10px; color: var(--text-muted); background: var(--bg-panel); }
-    .legend-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
-
     .route-direction-box {
       background: linear-gradient(90deg, rgba(34, 211, 238, 0.14) 0%, var(--bg-panel) 100%);
       border: 2px solid var(--cyan);
@@ -240,15 +236,6 @@
     }
     .route-dir-title { font-size: 9px; color: var(--cyan); margin-bottom: 6px; }
     .route-dir-path { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.4; }
-
-    .current-stage-banner {
-      background: linear-gradient(90deg, rgba(251,113,133,0.15) 0%, rgba(15,23,42,1) 100%);
-      border: 2px solid var(--pink);
-      padding: 12px 14px;
-      margin-bottom: 14px;
-    }
-    .stage-kicker { font-size: 9px; color: var(--pink); margin-bottom: 4px; }
-    .stage-title { font-size: 14px; color: #fff; margin: 0; }
 
     .item-list { display: flex; flex-direction: column; gap: 8px; }
     .item-card, .catalog-item-card, .market-card-item {
@@ -474,17 +461,16 @@
           <div class="section-label pixel-font">
             <span id="lbl-add-cat">+ NUOVO ARTICOLO (CATALOGO)</span>
           </div>
-          <div class="input-row" style="margin-bottom:6px;">
+          <div class="input-row" style="margin-bottom:0;">
             <input type="text" id="new-catalog-name" placeholder="Nome articolo" />
             <button class="btn btn-pink" onclick="createCatalogArticle()" id="btn-create-art">CREA</button>
           </div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn btn-cyan btn-sm" style="width:100%; border-color:var(--cyan); color:var(--cyan);" onclick="openBatchAssignModal()">⚡ ASSEGNAZIONE MASSIVA (CORSIE)</button>
-          </div>
-          <div style="font-size:10px; color:var(--text-muted); margin-top:8px;" id="lbl-cat-hint">
+          <div style="font-size:10px; color:var(--text-muted); margin-top:6px;" id="lbl-cat-hint">
             Clicca su un articolo nella lista sotto per assegnare le posizioni in ogni supermercato.
           </div>
         </div>
+
+        <button class="btn btn-cyan" style="width:100%; margin-bottom:16px;" onclick="openBatchAssignModal()">+ ASSEGNAZIONE CORSIE</button>
 
         <div class="arcade-box">
           <div class="section-label pixel-font">
@@ -529,21 +515,27 @@
   <!-- BATCH ASSIGN MODAL -->
   <div class="modal-overlay" id="batch-assign-modal">
     <div class="modal-box" style="max-width:520px;">
-      <div class="modal-title pixel-font">⚡ ASSEGNAZIONE MASSIVA CORSIE</div>
+      <div class="modal-title pixel-font">ASSEGNAZIONE CORSIE</div>
       
       <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:14px;">
         <div>
           <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;">1. SELEZIONA SUPERMERCATO</label>
-          <select id="batch-market-select" onchange="onBatchMarketChange()"></select>
+          <button class="custom-picker-trigger" id="batch-market-trigger" onclick="openCustomPicker('batchMarket')">
+            <span id="batch-market-label">Seleziona supermercato...</span>
+            <span>▼</span>
+          </button>
         </div>
         <div>
           <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;">2. SELEZIONA CORSIA / REPARTO</label>
-          <select id="batch-node-select"></select>
+          <button class="custom-picker-trigger" id="batch-node-trigger" onclick="openCustomPicker('batchNode')">
+            <span id="batch-node-label">Seleziona corsia...</span>
+            <span>▼</span>
+          </button>
         </div>
       </div>
 
       <div style="font-size:9px; color:var(--text-muted); margin-bottom:6px;">3. SELEZIONA GLI ARTICOLI (NON ANCORA ASSEGNATI):</div>
-      <div class="modal-checklist" id="batch-unassigned-checklist" style="max-height:260px;"></div>
+      <div class="modal-checklist" id="batch-unassigned-checklist" style="max-height:240px;"></div>
 
       <div style="display:flex; gap:8px;">
         <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()">ANNULLA</button>
@@ -788,7 +780,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v17_state';
+    const STORAGE_KEY = 'krillcart_v18_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -805,11 +797,15 @@
     let currentEditingArticleId = null;
     let catalogPickerCounts = {};
 
+    // Batch Assign State
+    let batchSelectedMarketId = null;
+    let batchSelectedNodeId = null;
+
     function loadState() {
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v16_state') || localStorage.getItem('krillcart_v15_state') || localStorage.getItem('krillcart_v14_state');
+          raw = localStorage.getItem('krillcart_v17_state') || localStorage.getItem('krillcart_v16_state') || localStorage.getItem('krillcart_v15_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -1276,19 +1272,27 @@
       saveState();
     }
 
-    // --- BATCH ASSIGN MODAL & LOGIC ---
+    // --- BATCH ASSIGN MODAL & CUSTOM PICKERS ---
     function openBatchAssignModal() {
-      const marketSelect = document.getElementById('batch-market-select');
       if (state.markets.length === 0) {
         alert(t('emptyMarkets'));
         return;
       }
 
-      marketSelect.innerHTML = state.markets.map(m => `
-        <option value="${m.id}" ${state.activeRunMarketId === m.id ? 'selected' : ''}>${escapeHtml(formatMarketDisplay(m))}</option>
-      `).join('');
+      if (!batchSelectedMarketId || !state.markets.some(m => m.id === batchSelectedMarketId)) {
+        batchSelectedMarketId = state.markets[0].id;
+      }
 
-      onBatchMarketChange();
+      const market = state.markets.find(m => m.id === batchSelectedMarketId);
+      if (market && market.nodes.length > 0) {
+        if (!batchSelectedNodeId || !market.nodes.some(n => n.id === batchSelectedNodeId)) {
+          batchSelectedNodeId = market.nodes[0].id;
+        }
+      } else {
+        batchSelectedNodeId = null;
+      }
+
+      updateBatchAssignUI();
       document.getElementById('batch-assign-modal').classList.add('active');
     }
 
@@ -1296,21 +1300,32 @@
       document.getElementById('batch-assign-modal').classList.remove('active');
     }
 
-    function onBatchMarketChange() {
-      const marketId = document.getElementById('batch-market-select').value;
-      const market = state.markets.find(m => m.id === marketId);
-      const nodeSelect = document.getElementById('batch-node-select');
+    function updateBatchAssignUI() {
+      const marketLabel = document.getElementById('batch-market-label');
+      const nodeLabel = document.getElementById('batch-node-label');
       const checklistEl = document.getElementById('batch-unassigned-checklist');
 
-      if (!market) return;
+      const market = state.markets.find(m => m.id === batchSelectedMarketId);
+      if (market) {
+        marketLabel.textContent = formatMarketDisplay(market);
+      } else {
+        marketLabel.textContent = "Seleziona supermercato...";
+      }
 
-      nodeSelect.innerHTML = market.nodes.map(n => `
-        <option value="${n.id}">${escapeHtml(n.name)}${n.desc ? ' — Cartello: ' + escapeHtml(n.desc) : ''}</option>
-      `).join('');
+      const node = market ? market.nodes.find(n => n.id === batchSelectedNodeId) : null;
+      if (node) {
+        nodeLabel.textContent = `${node.name}${node.desc ? ' — Cartello: ' + node.desc : ''}`;
+      } else {
+        nodeLabel.textContent = "Seleziona corsia...";
+      }
 
-      // Filter articles that do NOT have a location assigned for this market
+      if (!market) {
+        checklistEl.innerHTML = '';
+        return;
+      }
+
       const unassignedArticles = [...state.articles]
-        .filter(art => !art.locations || !art.locations[marketId])
+        .filter(art => !art.locations || !art.locations[batchSelectedMarketId])
         .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
 
       if (unassignedArticles.length === 0) {
@@ -1327,10 +1342,60 @@
       }
     }
 
+    function openCustomPicker(type) {
+      const listEl = document.getElementById('picker-modal-list');
+      const titleEl = document.getElementById('picker-modal-title');
+
+      if (type === 'batchMarket') {
+        titleEl.textContent = "SELEZIONA SUPERMERCATO";
+        listEl.innerHTML = state.markets.map(m => `
+          <div class="modal-picker-item" onclick="selectBatchMarket('${m.id}')">
+            <div>
+              <div style="font-weight:700; color:var(--cyan); font-size:13px;">${escapeHtml(m.name)}</div>
+              ${m.city ? `<div style="font-size:10px; color:var(--yellow);">📍 ${escapeHtml(m.city)}</div>` : ''}
+            </div>
+          </div>
+        `).join('');
+      } else if (type === 'batchNode') {
+        titleEl.textContent = "SELEZIONA CORSIA / REPARTO";
+        const market = state.markets.find(m => m.id === batchSelectedMarketId);
+        if (!market || market.nodes.length === 0) {
+          listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">${t('noRooms')}</div>`;
+        } else {
+          listEl.innerHTML = market.nodes.map(n => `
+            <div class="modal-picker-item" onclick="selectBatchNode('${n.id}')">
+              <div>
+                <div style="font-weight:700; color:var(--cyan); font-size:13px;">${escapeHtml(n.name)}</div>
+                ${n.desc ? `<div style="font-size:10px; color:var(--yellow);">Cartello: ${escapeHtml(n.desc)}</div>` : ''}
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      document.getElementById('picker-modal').classList.add('active');
+    }
+
+    function selectBatchMarket(marketId) {
+      batchSelectedMarketId = marketId;
+      const market = state.markets.find(m => m.id === marketId);
+      if (market && market.nodes.length > 0) {
+        batchSelectedNodeId = market.nodes[0].id;
+      } else {
+        batchSelectedNodeId = null;
+      }
+      closePickerModal();
+      updateBatchAssignUI();
+    }
+
+    function selectBatchNode(nodeId) {
+      batchSelectedNodeId = nodeId;
+      closePickerModal();
+      updateBatchAssignUI();
+    }
+
     function confirmBatchAssign() {
-      const marketId = document.getElementById('batch-market-select').value;
-      const nodeId = document.getElementById('batch-node-select').value;
-      if (!marketId || !nodeId) return;
+      if (!batchSelectedMarketId || !batchSelectedNodeId) return;
 
       const checkboxes = document.querySelectorAll('input[data-batch-art="true"]:checked');
       if (checkboxes.length === 0) {
@@ -1343,7 +1408,7 @@
         const art = state.articles.find(a => a.id === artId);
         if (art) {
           if (!art.locations) art.locations = {};
-          art.locations[marketId] = nodeId;
+          art.locations[batchSelectedMarketId] = batchSelectedNodeId;
         }
       });
 
@@ -1567,8 +1632,8 @@
           <button class="btn btn-pink btn-sm" onclick="deleteMarket('${market.id}')">ELIMINA</button>
         </div>
 
-        <div class="map-viewport">
-          <svg id="builder-graph-svg" viewBox="0 0 640 320"></svg>
+        <div class="map-viewport" style="background:#060a12; border:1px solid var(--cyan); margin-bottom:16px; position:relative; overflow:hidden;">
+          <svg id="builder-graph-svg" viewBox="0 0 640 320" style="width:100%; height:280px; display:block;"></svg>
           <div class="map-legend">
             <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
             <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
@@ -1634,7 +1699,49 @@
       }
 
       areaEl.innerHTML = html;
-      renderSvgMap(document.getElementById('builder-graph-svg'), market, { builderMode: true });
+      renderBuilderSvg(document.getElementById('builder-graph-svg'), market);
+    }
+
+    function renderBuilderSvg(svgEl, market) {
+      if (!svgEl || !market) return;
+      updateMarketNodeCoordinates(market);
+      let svgHtml = '';
+
+      for (let x = 40; x < 640; x += 40) {
+        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="320" stroke="#0e1729" stroke-width="1"/>`;
+      }
+      for (let y = 40; y < 320; y += 40) {
+        svgHtml += `<line x1="0" y1="${y}" x2="640" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
+      }
+
+      market.edges.forEach(([aId, bId]) => {
+        const a = market.nodes.find(n => n.id === aId);
+        const b = market.nodes.find(n => n.id === bId);
+        if (a && b) {
+          svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#22d3ee" stroke-width="2.5"/>`;
+        }
+      });
+
+      market.nodes.forEach(node => {
+        const isConnected = market.edges.some(([a, b]) => a === node.id || b === node.id);
+        let fill = '#0f172a';
+        let stroke = '#475569';
+        let r = 9;
+        let labelColor = '#94a3b8';
+
+        if (node.fixed === 'start' || node.fixed === 'end') {
+          fill = '#fb7185'; stroke = '#fff'; r = 10; labelColor = '#fb7185';
+        } else if (isConnected) {
+          fill = '#22d3ee'; stroke = '#090e1a'; r = 9; labelColor = '#22d3ee';
+        } else {
+          fill = '#0f172a'; stroke = '#facc15'; r = 9; labelColor = '#facc15';
+        }
+
+        svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+        svgHtml += `<text x="${node.x}" y="${node.y - 15}" text-anchor="middle" fill="${labelColor}" font-size="9" font-family="JetBrains Mono" font-weight="bold">${escapeHtml(node.name)}</text>`;
+      });
+
+      svgEl.innerHTML = svgHtml;
     }
 
     // ==========================================
