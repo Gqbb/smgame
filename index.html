@@ -235,7 +235,7 @@
       gap: 12px;
     }
     .route-dir-title { font-size: 9px; color: var(--cyan); margin-bottom: 6px; }
-    .route-dir-path { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.4; }
+    .route-dir-path { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.5; word-break: break-word; }
 
     .item-list { display: flex; flex-direction: column; gap: 8px; }
     .item-card, .catalog-item-card, .market-card-item {
@@ -334,7 +334,7 @@
       color: var(--yellow);
     }
 
-    /* Custom Retro Modal */
+    /* Custom Retro Modal - Unified fluid scrolling container */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -344,6 +344,7 @@
       justify-content: center;
       z-index: 10000;
       padding: 16px;
+      overflow-y: auto;
     }
     .modal-overlay.active { display: flex; }
     .modal-box {
@@ -351,9 +352,8 @@
       border: 2px solid var(--cyan);
       box-shadow: 0 0 25px var(--cyan-glow);
       width: 100%;
-      max-width: 480px;
-      max-height: 92vh;
-      overflow-y: auto;
+      max-width: 520px;
+      margin: auto;
       padding: 20px;
     }
     .modal-title {
@@ -370,6 +370,8 @@
       border: 1px solid var(--border-dim);
       padding: 8px;
       background: var(--bg-deep);
+      max-height: 220px;
+      overflow-y: auto;
     }
     .modal-check-item, .modal-picker-item {
       display: flex;
@@ -512,7 +514,7 @@
 
   <!-- BATCH ASSIGN MODAL -->
   <div class="modal-overlay" id="batch-assign-modal">
-    <div class="modal-box" style="max-width:520px;">
+    <div class="modal-box">
       <div class="modal-title pixel-font">ASSEGNAZIONE CORSIE</div>
       
       <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:14px;">
@@ -706,7 +708,7 @@
         missionDoneSub: "Tutti gli articoli di questa spesa sono nel carrello.",
         newRun: "NUOVA SPESA",
         nextStop: "PROSSIMA TAPPA",
-        routeDirLabel: "SPOSTATI VERSO:",
+        routeDirLabel: "PERCORSO CONSIGLIATO:",
         unassignedWarn: "⚠ Articolo non associato ad alcun reparto in questo supermercato",
         emptyList: "La lista della spesa è vuota. Aggiungi articoli sopra.",
         emptyCat: "Nessun articolo nel catalogo. Creane uno sopra.",
@@ -759,7 +761,7 @@
         missionDoneSub: "All items for this trip are in your cart.",
         newRun: "NEW SHOPPING",
         nextStop: "NEXT STOP",
-        routeDirLabel: "HEAD TO:",
+        routeDirLabel: "RECOMMENDED ROUTE:",
         unassignedWarn: "⚠ Item not assigned to any aisle in this supermarket",
         emptyList: "Shopping list is empty. Add items above.",
         emptyCat: "No items in catalog. Create one above.",
@@ -781,7 +783,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v20_state';
+    const STORAGE_KEY = 'krillcart_v22_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -805,7 +807,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v19_state') || localStorage.getItem('krillcart_v18_state') || localStorage.getItem('krillcart_v17_state');
+          raw = localStorage.getItem('krillcart_v21_state') || localStorage.getItem('krillcart_v20_state') || localStorage.getItem('krillcart_v19_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -1072,33 +1074,50 @@
         return;
       }
 
-      let originName = "Ingresso";
+      let originNodeId = null;
       const startNode = market.nodes.find(n => n.fixed === 'start');
-      if (startNode) originName = startNode.name;
+      if (startNode) originNodeId = startNode.id;
 
       for (let i = checkedSpesa.length - 1; i >= 0; i--) {
         const cItem = checkedSpesa[i];
         if (cItem.articleId) {
           const cArt = state.articles.find(a => a.id === cItem.articleId);
           if (cArt && cArt.locations && cArt.locations[market.id]) {
-            originName = getMarketNodeLabel(market.id, cArt.locations[market.id]);
+            originNodeId = cArt.locations[market.id];
             break;
           }
         }
       }
 
-      let destName = currentTargetId ? getMarketNodeLabel(market.id, currentTargetId) : "Reparto non assegnato";
+      if (!originNodeId && market.nodes.length > 0) {
+        originNodeId = market.nodes[0].id;
+      }
+
+      let routePathIds = [];
+      if (originNodeId && currentTargetId) {
+        const adj = getMarketAdjacency(market);
+        routePathIds = bfsShortestPath(originNodeId, currentTargetId, adj);
+      } else if (currentTargetId) {
+        routePathIds = [currentTargetId];
+      }
+
+      let routeDisplayHtml = "";
+      if (routePathIds.length > 0) {
+        routeDisplayHtml = routePathIds.map((id, idx) => {
+          const name = getMarketNodeLabel(market.id, id);
+          const isTarget = id === currentTargetId;
+          const colorStyle = isTarget ? 'color:var(--cyan); font-weight:700;' : (idx === 0 ? 'color:var(--pink);' : 'color:var(--text-main);');
+          return `<span style="${colorStyle}">${escapeHtml(name)}</span>`;
+        }).join(' <span style="color:var(--pink);">➔</span> ');
+      } else {
+        routeDisplayHtml = "Nessuna rotta attiva";
+      }
 
       let html = `
         <div class="route-direction-box">
           <div>
             <div class="route-dir-title pixel-font">${t('routeDirLabel')}</div>
-            <div class="route-dir-path">
-              ${originName === destName 
-                ? `<span style="color:var(--pink);">SEI GIÀ IN: ${escapeHtml(destName)}</span>` 
-                : `${escapeHtml(originName)} <span style="color:var(--pink);">➔</span> <span style="color:var(--cyan);">${escapeHtml(destName)}</span>`
-              }
-            </div>
+            <div class="route-dir-path">${routeDisplayHtml}</div>
           </div>
           <div style="font-size:20px;">🧭</div>
         </div>
