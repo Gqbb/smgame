@@ -300,7 +300,6 @@
     }
     .edge-tag button { background: none; border: none; color: var(--pink); cursor: pointer; font-weight: bold; padding: 0; }
 
-    /* Stepper buttons in Catalog Picker */
     .qty-stepper {
       display: flex;
       align-items: center;
@@ -330,11 +329,8 @@
       text-align: center;
       color: var(--text-muted);
     }
-    .stepper-val.active {
-      color: var(--yellow);
-    }
+    .stepper-val.active { color: var(--yellow); }
 
-    /* Custom Retro Modal */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -668,9 +664,6 @@
       });
     }
 
-    // ==========================================
-    // 0. DICTIONARY & LOCALIZATION
-    // ==========================================
     const DICT = {
       it: {
         subtitle: "Multi-Market Graph Navigator",
@@ -780,10 +773,7 @@
       }
     };
 
-    // ==========================================
-    // 1. STORAGE & MIGRATION
-    // ==========================================
-    const STORAGE_KEY = 'krillcart_v29_state';
+    const STORAGE_KEY = 'krillcart_v30_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -807,7 +797,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v28_state') || localStorage.getItem('krillcart_v27_state') || localStorage.getItem('krillcart_v26_state');
+          raw = localStorage.getItem('krillcart_v29_state') || localStorage.getItem('krillcart_v28_state') || localStorage.getItem('krillcart_v27_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -879,7 +869,7 @@
     }
 
     // ==========================================
-    // 2. BFS ROUTING ENGINE WITH ANTI-IMMEDIATE-BACKTRACK
+    // 2. STABLE TOPOLOGICAL GRAPH ROUTING ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -945,31 +935,7 @@
       const startNode = market.nodes.find(n => n.fixed === 'start');
       const startNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
 
-      // Collect checked node sequence
-      const checkedSpesa = state.spesaList.filter(s => s.checked);
-      let checkedNodes = [];
-      checkedSpesa.forEach(cItem => {
-        if (cItem.articleId) {
-          const cArt = state.articles.find(a => a.id === cItem.articleId);
-          if (cArt && cArt.locations && cArt.locations[marketId]) {
-            checkedNodes.push(cArt.locations[marketId]);
-          }
-        }
-      });
-
-      let originNodeId = checkedNodes.length > 0 ? checkedNodes[checkedNodes.length - 1] : startNodeId;
-      
-      // Identify previous node to prevent immediate bounce-back (anti-immediate-backtrack)
-      let prevNodeId = null;
-      if (checkedNodes.length > 1) {
-        for (let i = checkedNodes.length - 2; i >= 0; i--) {
-          if (checkedNodes[i] !== originNodeId) {
-            prevNodeId = checkedNodes[i];
-            break;
-          }
-        }
-      }
-
+      // Stable Top-level Target Nodes Collection
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const targetNodeIdsSet = new Set();
       uncheckedSpesa.forEach(s => {
@@ -982,62 +948,52 @@
       });
 
       if (targetNodeIdsSet.size === 0) {
-        return { orderedTargetNodes: [], originNodeId };
+        return { orderedTargetNodes: [], originNodeId: startNodeId };
       }
 
+      // Determine precise topological origin from last checked item's location
+      const checkedSpesa = state.spesaList.filter(s => s.checked);
+      let originNodeId = null;
+      let prevTransitNodeId = null;
+
+      if (checkedSpesa.length > 0) {
+        const lastChecked = checkedSpesa[checkedSpesa.length - 1];
+        if (lastChecked.articleId) {
+          const art = state.articles.find(a => a.id === lastChecked.articleId);
+          if (art && art.locations && art.locations[marketId]) {
+            originNodeId = art.locations[marketId];
+          }
+        }
+      }
+
+      if (!originNodeId) {
+        originNodeId = startNodeId;
+      }
+
+      // Find shortest paths from origin to all remaining targets, ordering by graph proximity
       const orderedTargetNodes = [];
-      const visitedNodes = new Set();
+      let currentLoc = originNodeId;
 
-      if (targetNodeIdsSet.has(originNodeId)) {
-        orderedTargetNodes.push(originNodeId);
-        targetNodeIdsSet.delete(originNodeId);
-      }
+      while (targetNodeIdsSet.size > 0) {
+        let nearestTarget = null;
+        let shortestPathLen = Infinity;
 
-      // BFS traversal with anti-immediate-backtrack filtering
-      let queue = [originNodeId];
-      visitedNodes.add(originNodeId);
-      if (prevNodeId) visitedNodes.add(prevNodeId); // Temporarily block immediate return to previous node
-
-      while (queue.length > 0 && targetNodeIdsSet.size > 0) {
-        const nextQueue = [];
-        for (const curr of queue) {
-          for (const neighbor of (adj[curr] || [])) {
-            if (!visitedNodes.has(neighbor)) {
-              visitedNodes.add(neighbor);
-              nextQueue.push(neighbor);
-              if (targetNodeIdsSet.has(neighbor)) {
-                orderedTargetNodes.push(neighbor);
-                targetNodeIdsSet.delete(neighbor);
-              }
-            }
+        targetNodeIdsSet.forEach(targetId => {
+          const path = bfsShortestPath(currentLoc, targetId, adj);
+          if (path.length < shortestPathLen) {
+            shortestPathLen = path.length;
+            nearestTarget = targetId;
           }
-        }
-        queue = nextQueue;
-      }
+        });
 
-      // Fallback: if targets remain because prevNodeId was blocked, release prevNodeId
-      if (targetNodeIdsSet.size > 0 && prevNodeId && visitedNodes.has(prevNodeId)) {
-        visitedNodes.delete(prevNodeId);
-        queue = [originNodeId];
-        while (queue.length > 0 && targetNodeIdsSet.size > 0) {
-          const nextQueue = [];
-          for (const curr of queue) {
-            for (const neighbor of (adj[curr] || [])) {
-              if (!visitedNodes.has(neighbor)) {
-                visitedNodes.add(neighbor);
-                nextQueue.push(neighbor);
-                if (targetNodeIdsSet.has(neighbor)) {
-                  orderedTargetNodes.push(neighbor);
-                  targetNodeIdsSet.delete(neighbor);
-                }
-              }
-            }
-          }
-          queue = nextQueue;
+        if (nearestTarget) {
+          orderedTargetNodes.push(nearestTarget);
+          targetNodeIdsSet.delete(nearestTarget);
+          currentLoc = nearestTarget;
+        } else {
+          break;
         }
       }
-
-      targetNodeIdsSet.forEach(nodeId => orderedTargetNodes.push(nodeId));
 
       return { orderedTargetNodes, originNodeId };
     }
@@ -1219,7 +1175,6 @@
       saveState();
     }
 
-    // --- VIEW 2: SUBPAGES (SPESA & CATALOGO) ---
     function switchListSub(subName) {
       document.querySelectorAll('.subnav-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.subview').forEach(v => v.classList.remove('active'));
@@ -1314,7 +1269,6 @@
       saveState();
     }
 
-    // --- BATCH ASSIGN MODAL & CUSTOM PICKERS ---
     function openBatchAssignModal() {
       if (state.markets.length === 0) {
         alert(t('emptyMarkets'));
