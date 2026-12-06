@@ -1,4 +1,4 @@
-const CACHE_NAME = 'krillcart-v2';
+const CACHE_NAME = 'krillcart-v7';
 const ASSETS = [
   './',
   './index.html',
