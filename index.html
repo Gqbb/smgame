@@ -366,9 +366,9 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 340px;
+      max-height: 200px;
       overflow-y: auto;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       border: 1px solid var(--border-dim);
       padding: 8px;
       background: var(--bg-deep);
@@ -534,12 +534,15 @@
         </div>
       </div>
 
-      <div style="font-size:9px; color:var(--text-muted); margin-bottom:6px;">3. SELEZIONA GLI ARTICOLI (NON ANCORA ASSEGNATI):</div>
-      <div class="modal-checklist" id="batch-unassigned-checklist" style="max-height:240px;"></div>
+      <div style="font-size:9px; color:var(--cyan); margin-bottom:4px;" class="pixel-font">DA ASSEGNARE:</div>
+      <div class="modal-checklist" id="batch-unassigned-checklist"></div>
 
-      <div style="display:flex; gap:8px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()">ANNULLA</button>
-        <button class="btn btn-green" style="flex:1;" onclick="confirmBatchAssign()">ASSEGNA SELEZIONATI</button>
+      <div style="font-size:9px; color:var(--yellow); margin-top:6px; margin-bottom:4px;" class="pixel-font">GIÀ IN QUESTA CORSIA (RIMUOVI SE NECESSARIO):</div>
+      <div class="modal-checklist" id="batch-assigned-checklist" style="border-color:var(--border-dim);"></div>
+
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()">CHIUDI / ANNULLA</button>
+        <button class="btn btn-green" style="flex:1;" onclick="confirmBatchAssign()">SALVA SELEZIONATI</button>
       </div>
     </div>
   </div>
@@ -780,7 +783,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v18_state';
+    const STORAGE_KEY = 'krillcart_v19_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -797,7 +800,6 @@
     let currentEditingArticleId = null;
     let catalogPickerCounts = {};
 
-    // Batch Assign State
     let batchSelectedMarketId = null;
     let batchSelectedNodeId = null;
 
@@ -805,7 +807,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v17_state') || localStorage.getItem('krillcart_v16_state') || localStorage.getItem('krillcart_v15_state');
+          raw = localStorage.getItem('krillcart_v18_state') || localStorage.getItem('krillcart_v17_state') || localStorage.getItem('krillcart_v16_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -857,8 +859,6 @@
       document.getElementById('lbl-new-market').textContent = t('newMarket');
       document.getElementById('market-name-input').placeholder = t('marketNamePlaceholder');
       document.getElementById('market-city-input').placeholder = t('marketCityPlaceholder');
-      document.getElementById('modal-btn-cancel').textContent = t('modalCancel');
-      document.getElementById('modal-btn-save').textContent = t('modalSave');
       document.getElementById('art-modal-close').textContent = t('modalClose');
       document.getElementById('picker-btn-close').textContent = t('modalClose');
       document.getElementById('set-title').textContent = t('setTitle');
@@ -1303,7 +1303,8 @@
     function updateBatchAssignUI() {
       const marketLabel = document.getElementById('batch-market-label');
       const nodeLabel = document.getElementById('batch-node-label');
-      const checklistEl = document.getElementById('batch-unassigned-checklist');
+      const unassignedChecklistEl = document.getElementById('batch-unassigned-checklist');
+      const assignedChecklistEl = document.getElementById('batch-assigned-checklist');
 
       const market = state.markets.find(m => m.id === batchSelectedMarketId);
       if (market) {
@@ -1314,31 +1315,56 @@
 
       const node = market ? market.nodes.find(n => n.id === batchSelectedNodeId) : null;
       if (node) {
-        nodeLabel.textContent = `${node.name}${node.desc ? ' — Cartello: ' + node.desc : ''}`;
+        nodeLabel.innerHTML = `<span style="color:var(--cyan); font-weight:700;">${escapeHtml(node.name)}</span> ${node.desc ? '<span style="color:var(--yellow); font-size:11px;">(Cartello: ' + escapeHtml(node.desc) + ')</span>' : ''}`;
       } else {
         nodeLabel.textContent = "Seleziona corsia...";
       }
 
       if (!market) {
-        checklistEl.innerHTML = '';
+        unassignedChecklistEl.innerHTML = '';
+        assignedChecklistEl.innerHTML = '';
         return;
       }
 
+      // Unassigned
       const unassignedArticles = [...state.articles]
         .filter(art => !art.locations || !art.locations[batchSelectedMarketId])
         .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
 
       if (unassignedArticles.length === 0) {
-        checklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:12px;">Tutti gli articoli del catalogo sono già assegnati in questo supermercato!</div>`;
+        unassignedChecklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">Nessun articolo non assegnato.</div>`;
       } else {
-        checklistEl.innerHTML = unassignedArticles.map(art => `
+        unassignedChecklistEl.innerHTML = unassignedArticles.map(art => `
           <label class="modal-check-item">
-            <div>
-              <div style="font-weight:700; font-size:13px; color:var(--text-main);">${escapeHtml(art.name)}</div>
-            </div>
+            <div style="font-weight:700; font-size:12px; color:var(--text-main);">${escapeHtml(art.name)}</div>
             <input type="checkbox" value="${art.id}" data-batch-art="true" />
           </label>
         `).join('');
+      }
+
+      // Assigned to this node
+      const assignedArticles = [...state.articles]
+        .filter(art => art.locations && art.locations[batchSelectedMarketId] === batchSelectedNodeId)
+        .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
+
+      if (assignedArticles.length === 0) {
+        assignedChecklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">Nessun articolo in questa corsia.</div>`;
+      } else {
+        assignedChecklistEl.innerHTML = assignedArticles.map(art => `
+          <div class="modal-picker-item" style="padding:8px 10px;">
+            <span style="font-weight:700; font-size:12px; color:var(--cyan);">${escapeHtml(art.name)}</span>
+            <button class="btn btn-pink btn-sm" style="font-size:7px; padding:4px 8px;" onclick="removeArticleLocationQuick('${art.id}', '${batchSelectedMarketId}')">RIMUOVI</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function removeArticleLocationQuick(articleId, marketId) {
+      const art = state.articles.find(a => a.id === articleId);
+      if (art && art.locations) {
+        delete art.locations[marketId];
+        saveState();
+        updateBatchAssignUI();
       }
     }
 
