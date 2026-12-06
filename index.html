@@ -223,7 +223,7 @@
     .custom-picker-trigger:hover { border-color: var(--cyan); }
 
     .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 16px; position: relative; overflow: hidden; }
-    .map-viewport svg { width: 100%; height: 340px; display: block; }
+    .map-viewport svg { width: 100%; height: 400px; display: block; }
     .map-legend { display: flex; justify-content: space-around; padding: 8px; border-top: 1px solid var(--border-dim); font-size: 10px; color: var(--text-muted); background: var(--bg-panel); }
     .legend-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
 
@@ -269,11 +269,10 @@
       background: var(--bg-card);
       border: 1px solid var(--border-dim);
       padding: 12px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
       cursor: pointer;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
       gap: 10px;
     }
     .node-card:hover { border-color: var(--cyan); }
@@ -282,12 +281,12 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 8px;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
     .node-title, .market-title { font-weight: 700; color: var(--cyan); font-size: 13px; }
     .market-city-tag { font-size: 11px; color: var(--yellow); margin-top: 3px; }
-    .node-subtitle { font-size: 11px; color: var(--yellow); margin-bottom: 6px; }
-    .edge-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .node-subtitle { font-size: 11px; color: var(--yellow); margin-bottom: 4px; }
+    .edge-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .edge-tag {
       background: var(--bg-deep);
       border: 1px solid var(--cyan);
@@ -363,7 +362,7 @@
   <header>
     <div class="logo-wrap">
       <div class="logo-title pixel-font">KRILLCART</div>
-      <div class="logo-sub" id="lbl-subtitle">Tactical Grocery Navigator</div>
+      <div class="logo-sub" id="lbl-subtitle">Tactical Grocery Graph Navigator</div>
     </div>
     <button class="header-btn" onclick="openSettingsModal()">⚙</button>
   </header>
@@ -386,7 +385,7 @@
       </div>
 
       <div class="map-viewport">
-        <svg id="graph-svg" viewBox="0 0 540 360"></svg>
+        <svg id="graph-svg" viewBox="0 0 640 440"></svg>
         <div class="map-legend">
           <span><i class="legend-dot" style="background:var(--pink)"></i><span id="leg-current">TAPPA</span></span>
           <span><i class="legend-dot" style="background:var(--cyan)"></i><span id="leg-path">PERCORSO</span></span>
@@ -666,6 +665,7 @@
         noRooms: "Nessun reparto in questo supermercato.",
         isolatedNode: "Nodo isolato (nessun collegamento)",
         linksBtn: "+ COLLEGAMENTI",
+        deleteBtn: "ELIMINA",
         configArt: "CONFIGURA POSIZIONI ARTICOLO",
         unassignedOpt: "-- Non assegnato --",
         selectMarketPrompt: "SELEZIONA SUPERMERCATO",
@@ -722,6 +722,7 @@
         noRooms: "No aisles in this supermarket.",
         isolatedNode: "Isolated node (no links)",
         linksBtn: "+ LINKS",
+        deleteBtn: "DELETE",
         configArt: "CONFIGURE ITEM POSITIONS",
         unassignedOpt: "-- Unassigned --",
         selectMarketPrompt: "SELECT SUPERMARKET",
@@ -736,7 +737,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v13_state';
+    const STORAGE_KEY = 'krillcart_v14_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -756,7 +757,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v12_state') || localStorage.getItem('krillcart_v11_state') || localStorage.getItem('krillcart_v10_state') || localStorage.getItem('krillcart_v9_state');
+          raw = localStorage.getItem('krillcart_v13_state') || localStorage.getItem('krillcart_v12_state') || localStorage.getItem('krillcart_v11_state') || localStorage.getItem('krillcart_v10_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -833,7 +834,7 @@
     }
 
     // ==========================================
-    // 2. PATHFINDING & RADAR LAYOUT ENGINE
+    // 2. PATHFINDING & WIDE RADAR LAYOUT ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -848,9 +849,9 @@
     }
 
     function updateMarketNodeCoordinates(market) {
-      const cx = 270;
-      const cy = 180;
-      const radius = 130;
+      const cx = 320;
+      const cy = 220;
+      const radius = 175;
 
       const fixedNodes = market.nodes.filter(n => n.fixed);
       const customNodes = market.nodes.filter(n => !n.fixed);
@@ -858,8 +859,8 @@
       const startNode = fixedNodes.find(n => n.fixed === 'start');
       const endNode = fixedNodes.find(n => n.fixed === 'end');
 
-      if (startNode) { startNode.x = 80; startNode.y = cy; }
-      if (endNode) { endNode.x = 460; endNode.y = cy; }
+      if (startNode) { startNode.x = 90; startNode.y = cy; }
+      if (endNode) { endNode.x = 550; endNode.y = cy; }
 
       const total = customNodes.length;
       customNodes.forEach((node, idx) => {
@@ -1109,11 +1110,11 @@
 
       let svgHtml = '';
 
-      for (let x = 40; x < 540; x += 40) {
-        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="360" stroke="#0e1729" stroke-width="1"/>`;
+      for (let x = 40; x < 640; x += 40) {
+        svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="440" stroke="#0e1729" stroke-width="1"/>`;
       }
-      for (let y = 40; y < 360; y += 40) {
-        svgHtml += `<line x1="0" y1="${y}" x2="540" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
+      for (let y = 40; y < 440; y += 40) {
+        svgHtml += `<line x1="0" y1="${y}" x2="640" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
       }
 
       market.edges.forEach(([aId, bId]) => {
@@ -1423,7 +1424,7 @@
         </div>
 
         <div class="map-viewport">
-          <svg id="builder-graph-svg" viewBox="0 0 540 360"></svg>
+          <svg id="builder-graph-svg" viewBox="0 0 640 440"></svg>
           <div class="map-legend">
             <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
             <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
@@ -1452,32 +1453,37 @@
         html += `<div class="empty-state">${t('noRooms')}</div>`;
       } else {
         market.nodes.forEach(node => {
-          const connectedIds = market.edges
+          let connectedIds = market.edges
             .filter(([a, b]) => a === node.id || b === node.id)
             .map(([a, b]) => (a === node.id ? b : a));
 
+          // Sort connected nodes alphabetically by name
+          connectedIds.sort((idA, idB) => {
+            const nameA = getMarketNodeLabel(market.id, idA).split(' [')[0];
+            const nameB = getMarketNodeLabel(market.id, idB).split(' [')[0];
+            return nameA.localeCompare(nameB, 'it', { sensitivity: 'base' });
+          });
+
           html += `
             <div class="node-card" onclick="openEditNodeModal('${market.id}', '${node.id}')">
-              <div style="flex:1;">
-                <div class="node-header">
-                  <span class="node-title">${escapeHtml(node.name)}</span>
-                  ${node.fixed ? `<span style="font-size:10px; color:var(--pink);">(${node.fixed.toUpperCase()})</span>` : ''}
-                </div>
-                ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
-                <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
-                <div class="edge-tags">
-                  ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
-                  ${connectedIds.map(targetId => `
-                    <span class="edge-tag">
-                      ${escapeHtml(getMarketNodeLabel(market.id, targetId).split(' [')[0])}
-                      <button onclick="event.stopPropagation(); removeMarketEdge('${market.id}', '${node.id}', '${targetId}')">×</button>
-                    </span>
-                  `).join('')}
-                </div>
+              <div class="node-header">
+                <span class="node-title">${escapeHtml(node.name)}</span>
+                ${node.fixed ? `<span style="font-size:10px; color:var(--pink);">(${node.fixed.toUpperCase()})</span>` : ''}
               </div>
-              <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;" onclick="event.stopPropagation()">
-                <button class="btn btn-sm" onclick="openConnectModal('${market.id}', '${node.id}')">${t('linksBtn')}</button>
-                ${!node.fixed ? `<button class="btn btn-pink btn-sm" onclick="deleteNodeFromMarket('${market.id}', '${node.id}')">ELIMINA</button>` : ''}
+              ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
+              <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
+              <div class="edge-tags">
+                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">${t('isolatedNode')}</span>` : ''}
+                ${connectedIds.map(targetId => `
+                  <span class="edge-tag">
+                    ${escapeHtml(getMarketNodeLabel(market.id, targetId).split(' [')[0])}
+                    <button onclick="event.stopPropagation(); removeMarketEdge('${market.id}', '${node.id}', '${targetId}')">×</button>
+                  </span>
+                `).join('')}
+              </div>
+              <div style="display:flex; gap:8px; margin-top:6px;" onclick="event.stopPropagation()">
+                <button class="btn btn-sm" style="flex:1;" onclick="openConnectModal('${market.id}', '${node.id}')">${t('linksBtn')}</button>
+                ${!node.fixed ? `<button class="btn btn-pink btn-sm" style="flex:1;" onclick="deleteNodeFromMarket('${market.id}', '${node.id}')">${t('deleteBtn')}</button>` : ''}
               </div>
             </div>
           `;
@@ -1735,8 +1741,8 @@
       const endId = 'node_end_' + (Date.now() + 1);
 
       const defaultNodes = [
-        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 80, y: 180, fixed: 'start' },
-        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 460, y: 180, fixed: 'end' }
+        { id: startId, name: 'Ingresso', desc: 'Porta principale', x: 90, y: 220, fixed: 'start' },
+        { id: endId, name: 'Casse', desc: 'Uscita / Pagamento', x: 550, y: 220, fixed: 'end' }
       ];
 
       const defaultEdges = [[startId, endId]];
@@ -1784,8 +1790,8 @@
         id: 'node_' + Date.now(),
         name,
         desc,
-        x: 270,
-        y: 180
+        x: 320,
+        y: 220
       };
 
       market.nodes.push(newNode);
