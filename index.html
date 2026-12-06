@@ -116,6 +116,33 @@
     .view.active { display: block; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
+    /* Sub-tabs for List section */
+    .subnav {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .subnav-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      color: var(--text-muted);
+      padding: 10px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      text-align: center;
+    }
+    .subnav-btn.active {
+      background: var(--bg-card);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan-glow);
+    }
+    .subview { display: none; }
+    .subview.active { display: block; }
+
     .arcade-box {
       background: var(--bg-panel);
       border: 1px solid var(--border-dim);
@@ -179,7 +206,7 @@
     .stage-title { font-size: 15px; color: #fff; margin: 0; }
 
     .item-list { display: flex; flex-direction: column; gap: 8px; }
-    .item-card {
+    .item-card, .catalog-item-card {
       background: var(--bg-card);
       border: 1px solid var(--border-dim);
       padding: 14px;
@@ -188,6 +215,7 @@
       align-items: center;
       cursor: pointer;
     }
+    .catalog-item-card:hover { border-color: var(--cyan); }
     .item-card.current-aisle { border-left: 4px solid var(--pink); }
     .item-card.checked { opacity: 0.42; border-color: var(--border-dim); background: var(--bg-deep); }
     .item-card.checked .item-name { text-decoration: line-through; color: var(--text-muted); }
@@ -204,22 +232,22 @@
       align-items: center;
     }
 
-    .node-card, .article-card {
+    .node-card {
       background: var(--bg-card);
       border: 1px solid var(--border-dim);
       padding: 12px;
       margin-bottom: 10px;
     }
-    .node-header, .market-header, .article-header {
+    .node-header, .market-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 8px;
       margin-bottom: 8px;
     }
-    .node-title, .market-title, .article-title { font-weight: 700; color: var(--cyan); font-size: 13px; }
+    .node-title, .market-title { font-weight: 700; color: var(--cyan); font-size: 13px; }
     .market-city-tag { font-size: 11px; color: var(--yellow); margin-top: 3px; }
-    .node-subtitle, .article-subtitle { font-size: 11px; color: var(--yellow); margin-bottom: 8px; }
+    .node-subtitle { font-size: 11px; color: var(--yellow); margin-bottom: 8px; }
     .edge-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .edge-tag {
       background: var(--bg-deep);
@@ -326,50 +354,59 @@
       <div id="run-content"></div>
     </section>
 
-    <!-- VIEW 2: SHOPPING LIST & MASTER ARTICLES -->
+    <!-- VIEW 2: LIST & CATALOG SUBPAGES -->
     <section id="view-list" class="view">
-      <!-- Aggiungi Articolo alla Spesa (pesing dal Catalogo) -->
-      <div class="arcade-box highlight-cyan">
-        <div class="section-label pixel-font">
-          <span>+ AGGIUNGI ALLA LISTA SPESA</span>
+      <div class="subnav">
+        <button class="subnav-btn active" onclick="switchListSub('spesa')">SPESA</button>
+        <button class="subnav-btn" onclick="switchListSub('catalogo')">CATALOGO</button>
+      </div>
+
+      <!-- Subview: Spesa -->
+      <div id="subview-spesa" class="subview active">
+        <div class="arcade-box highlight-cyan">
+          <div class="section-label pixel-font">
+            <span>+ AGGIUNGI ALLA LISTA SPESA</span>
+          </div>
+          <div class="input-row">
+            <select id="active-spesa-market" onchange="updateAddArticleDropdown()"></select>
+          </div>
+          <div class="input-row">
+            <select id="spesa-article-select" style="flex:2;"></select>
+            <input type="text" id="spesa-qty-input" placeholder="Q.tà (es. 2, 500g, 1L)" style="flex:1;" />
+            <button class="btn btn-green" id="add-to-spesa-btn">AGGIUNGI</button>
+          </div>
         </div>
-        <div class="input-row">
-          <select id="active-spesa-market" onchange="updateAddArticleDropdown()"></select>
-        </div>
-        <div class="input-row">
-          <select id="spesa-article-select" style="flex:2;"></select>
-          <input type="text" id="spesa-qty-input" placeholder="Quantità (es. 2, 500g, 1L)" style="flex:1;" />
-          <button class="btn btn-green" id="add-to-spesa-btn">AGGIUNGI</button>
+
+        <div class="arcade-box">
+          <div class="section-label pixel-font">
+            <span>ARTICOLI DA COMPRARE</span>
+            <button class="btn btn-pink btn-sm" id="clear-checked-btn">PULISCI SPUNTATI</button>
+          </div>
+          <div class="item-list" id="manage-list"></div>
         </div>
       </div>
 
-      <!-- Gestione Catalogo Globale Articoli -->
-      <div class="arcade-box highlight-pink">
-        <div class="section-label pixel-font">
-          <span>+ CREA NUOVO ARTICOLO (CATALOGO)</span>
+      <!-- Subview: Catalogo -->
+      <div id="subview-catalogo" class="subview">
+        <div class="arcade-box highlight-pink">
+          <div class="section-label pixel-font">
+            <span>+ NUOVO ARTICOLO (CATALOGO)</span>
+          </div>
+          <div class="input-row" style="margin-bottom:0;">
+            <input type="text" id="new-catalog-name" placeholder="Nome articolo (es. Peperoni, Latte...)" />
+            <button class="btn btn-pink" onclick="createCatalogArticle()">CREA</button>
+          </div>
+          <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">
+            Clicca su un articolo nella lista sotto per assegnare le posizioni in ogni supermercato.
+          </div>
         </div>
-        <div class="input-row" style="margin-bottom:0;">
-          <input type="text" id="new-catalog-name" placeholder="Nome articolo (es. Peperoni, Latte, Mele...)" />
-          <button class="btn btn-pink" onclick="createCatalogArticle()">CREA</button>
-        </div>
-        <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">
-          Gli articoli creati qui memorizzano i reparti supermercato per supermercato.
-        </div>
-      </div>
 
-      <div class="arcade-box">
-        <div class="section-label pixel-font">
-          <span>LISTA DELLA SPESA ATTUALE</span>
-          <button class="btn btn-pink btn-sm" id="clear-checked-btn">PULISCI SPUNTATI</button>
+        <div class="arcade-box">
+          <div class="section-label pixel-font">
+            <span>TUTTI GLI ARTICOLI IN CATALOGO</span>
+          </div>
+          <div class="item-list" id="catalog-articles-container"></div>
         </div>
-        <div class="item-list" id="manage-list"></div>
-      </div>
-
-      <div class="arcade-box" style="margin-top:20px;">
-        <div class="section-label pixel-font">
-          <span>CATALOGO ARTICOLI & REPARTI ASSEGNATI</span>
-        </div>
-        <div id="catalog-articles-container"></div>
       </div>
     </section>
 
@@ -380,10 +417,10 @@
           <span>+ NUOVO SUPERMERCATO</span>
         </div>
         <div class="input-row" style="margin-bottom:6px;">
-          <input type="text" id="market-name-input" placeholder="Nome supermercato (es. Visotto, Conad...)" />
+          <input type="text" id="market-name-input" placeholder="Nome (es. Visotto, Conad...)" />
         </div>
         <div class="input-row" style="margin-bottom:0;">
-          <input type="text" id="market-city-input" placeholder="Città / Luogo (es. Motta di Livenza, Villotta...)" />
+          <input type="text" id="market-city-input" placeholder="Città / Luogo (es. Motta di Livenza...)" />
           <button class="btn btn-pink" id="add-market-btn">CREA</button>
         </div>
       </div>
@@ -401,7 +438,7 @@
     </section>
   </main>
 
-  <!-- CUSTOM RETRO MODAL FOR CONNECTIONS -->
+  <!-- CUSTOM RETRO MODALS -->
   <div class="modal-overlay" id="connect-modal">
     <div class="modal-box">
       <div class="modal-title pixel-font" id="modal-title-text">COLLEGA REPARTO</div>
@@ -409,6 +446,16 @@
       <div style="display:flex; gap:8px;">
         <button class="btn btn-pink" style="flex:1;" onclick="closeConnectModal()">ANNULLA</button>
         <button class="btn btn-green" style="flex:1;" onclick="saveModalConnections()">SALVA LINK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="article-modal">
+    <div class="modal-box">
+      <div class="modal-title pixel-font" id="article-modal-title">CONFIGURA POSIZIONI ARTICOLO</div>
+      <div id="article-modal-body" style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;"></div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-pink" style="flex:1;" onclick="closeArticleModal()">CHIUDI</button>
       </div>
     </div>
   </div>
@@ -423,17 +470,18 @@
     // ==========================================
     // 1. STATE & STORAGE
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v5_state';
+    const STORAGE_KEY = 'krillcart_v6_state';
 
     const DEFAULT_STATE = {
       markets: [],
-      articles: [], // [{ id, name, locations: { marketId: nodeId } }]
-      spesaList: [], // [{ id, articleId, marketId, qty, checked }]
+      articles: [],
+      spesaList: [],
       activeRunMarketId: null
     };
 
     let state = loadState();
     let currentModalContext = { marketId: null, sourceNodeId: null };
+    let currentEditingArticleId = null;
 
     function loadState() {
       try {
@@ -496,7 +544,6 @@
       const startNode = market.nodes.find(n => n.fixed === 'start') || market.nodes[0];
       const endNode = market.nodes.find(n => n.fixed === 'end') || market.nodes[market.nodes.length - 1];
 
-      // Raccogli i nodi attivi dalla lista spesa per questo supermercato (solo se hanno un reparto associato)
       const marketSpesa = state.spesaList.filter(s => s.marketId === marketId);
       const activeNodeIds = [...new Set(
         marketSpesa.map(s => {
@@ -654,7 +701,6 @@
         });
       });
 
-      // Articoli senza reparto assegnato o già spuntati
       const unassignedItems = uncheckedSpesa.filter(s => {
         const art = state.articles.find(a => a.id === s.articleId);
         return !art || !art.locations || !art.locations[market.id];
@@ -784,7 +830,20 @@
       saveState();
     }
 
-    // --- VIEW 2: LIST & MASTER ARTICLES CATALOG ---
+    // --- VIEW 2: SUBPAGES (SPESA & CATALOGO) ---
+    function switchListSub(subName) {
+      document.querySelectorAll('.subnav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.subview').forEach(v => v.classList.remove('active'));
+
+      if (subName === 'spesa') {
+        document.querySelectorAll('.subnav-btn')[0].classList.add('active');
+        document.getElementById('subview-spesa').classList.add('active');
+      } else {
+        document.querySelectorAll('.subnav-btn')[1].classList.add('active');
+        document.getElementById('subview-catalogo').classList.add('active');
+      }
+    }
+
     function renderListView() {
       const marketSelect = document.getElementById('active-spesa-market');
       marketSelect.innerHTML = state.markets.map(m => `
@@ -793,7 +852,7 @@
 
       updateAddArticleDropdown();
 
-      // Lista Spesa Attuale
+      // Spesa List
       const listEl = document.getElementById('manage-list');
       if (state.spesaList.length === 0) {
         listEl.innerHTML = `<div class="empty-state">La lista della spesa è vuota. Aggiungi articoli dal catalogo sopra.</div>`;
@@ -818,7 +877,7 @@
         }).join('');
       }
 
-      // Catalogo Articoli Master
+      // Catalogo (Solo nome, click apre il modale)
       const catalogEl = document.getElementById('catalog-articles-container');
       if (state.articles.length === 0) {
         catalogEl.innerHTML = `<div class="empty-state">Nessun articolo nel catalogo. Creane uno sopra.</div>`;
@@ -826,27 +885,9 @@
       }
 
       catalogEl.innerHTML = state.articles.map(art => `
-        <div class="article-card">
-          <div class="article-header">
-            <span class="article-title">${escapeHtml(art.name)}</span>
-            <button class="btn btn-pink btn-sm" onclick="deleteCatalogArticle('${art.id}')">ELIMINA</button>
-          </div>
-          <div style="font-size:10px; color:var(--text-muted); margin-bottom:6px;">Posizione nei supermercati:</div>
-          <div style="display:flex; flex-direction:column; gap:6px;">
-            ${state.markets.length === 0 ? `<div style="font-size:10px; color:var(--text-muted);">Nessun supermercato configurato.</div>` : ''}
-            ${state.markets.map(m => {
-              const currentLocId = art.locations && art.locations[m.id] ? art.locations[m.id] : '';
-              return `
-                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-deep); padding:6px; border:1px solid var(--border-dim);">
-                  <span style="font-size:11px; color:var(--cyan);">${escapeHtml(formatMarketDisplay(m))}</span>
-                  <select style="width:160px; padding:4px; font-size:11px;" onchange="updateArticleLocation('${art.id}', '${m.id}', this.value)">
-                    <option value="">-- Non assegnato --</option>
-                    ${m.nodes.map(n => `<option value="${n.id}" ${currentLocId === n.id ? 'selected' : ''}>${escapeHtml(n.name)}</option>`).join('')}
-                  </select>
-                </div>
-              `;
-            }).join('')}
-          </div>
+        <div class="catalog-item-card" onclick="openArticleModal('${art.id}')">
+          <span style="font-weight:700; color:var(--cyan); font-size:14px;">${escapeHtml(art.name)}</span>
+          <span style="font-size:10px; color:var(--text-muted);">Configura posizioni &gt;</span>
         </div>
       `).join('');
     }
@@ -887,13 +928,41 @@
       saveState();
     }
 
-    function deleteCatalogArticle(articleId) {
-      state.articles = state.articles.filter(a => a.id !== articleId);
-      state.spesaList = state.spesaList.filter(s => s.articleId !== articleId);
-      saveState();
+    // --- ARTICLE LOCATIONS MODAL ---
+    function openArticleModal(articleId) {
+      currentEditingArticleId = articleId;
+      const art = state.articles.find(a => a.id === articleId);
+      if (!art) return;
+
+      document.getElementById('article-modal-title').textContent = `POSIZIONI: ${art.name}`;
+
+      const bodyEl = document.getElementById('article-modal-body');
+      if (state.markets.length === 0) {
+        bodyEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center;">Nessun supermercato configurato. Crea prima un supermercato nella sezione Grafo.</div>`;
+      } else {
+        bodyEl.innerHTML = state.markets.map(m => {
+          const currentLocId = art.locations && art.locations[m.id] ? art.locations[m.id] : '';
+          return `
+            <div style="background:var(--bg-deep); padding:10px; border:1px solid var(--border-dim); display:flex; flex-direction:column; gap:6px;">
+              <span style="font-size:11px; color:var(--cyan); font-weight:700;">${escapeHtml(formatMarketDisplay(m))}</span>
+              <select style="padding:6px; font-size:11px;" onchange="updateArticleLocationModal('${art.id}', '${m.id}', this.value)">
+                <option value="">-- Non assegnato --</option>
+                ${m.nodes.map(n => `<option value="${n.id}" ${currentLocId === n.id ? 'selected' : ''}>${escapeHtml(n.name)}</option>`).join('')}
+              </select>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('article-modal').classList.add('active');
     }
 
-    function updateArticleLocation(articleId, marketId, nodeId) {
+    function closeArticleModal() {
+      document.getElementById('article-modal').classList.remove('active');
+      currentEditingArticleId = null;
+    }
+
+    function updateArticleLocationModal(articleId, marketId, nodeId) {
       const art = state.articles.find(a => a.id === articleId);
       if (!art) return;
       if (!art.locations) art.locations = {};
