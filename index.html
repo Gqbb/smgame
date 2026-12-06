@@ -781,9 +781,9 @@
     };
 
     // ==========================================
-    // 1. ROBUST STORAGE & MIGRATION SAFETY
+    // 1. STORAGE & MIGRATION
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v26_state';
+    const STORAGE_KEY = 'krillcart_v27_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -807,7 +807,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v25_state') || localStorage.getItem('krillcart_v24_state') || localStorage.getItem('krillcart_v23_state');
+          raw = localStorage.getItem('krillcart_v26_state') || localStorage.getItem('krillcart_v25_state') || localStorage.getItem('krillcart_v24_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -879,7 +879,7 @@
     }
 
     // ==========================================
-    // 2. REWRITTEN ZERO-BASED ROUTING ENGINE
+    // 2. GRAPH-BASED BFS ROUTING ENGINE (EXACT USER LOGIC)
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -937,32 +937,81 @@
 
     function computeMarketRoute(marketId) {
       const market = state.markets.find(m => m.id === marketId);
-      if (!market || market.nodes.length === 0) return { orderedTargetNodes: [] };
+      if (!market || market.nodes.length === 0) return { orderedTargetNodes: [], originNodeId: null };
 
       updateMarketNodeCoordinates(market);
+      const adj = getMarketAdjacency(market);
 
-      // Collect unique node IDs of items that are NOT checked yet
-      const activeNodeIds = [...new Set(
-        state.spesaList.filter(s => !s.checked).map(s => {
-          if (s.articleId) {
-            const art = state.articles.find(a => a.id === s.articleId);
-            return art && art.locations ? art.locations[marketId] : null;
+      // Find start node
+      const startNode = market.nodes.find(n => n.fixed === 'start');
+      const startNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
+
+      // Determine current origin based on the last checked item
+      const checkedSpesa = state.spesaList.filter(s => s.checked);
+      let originNodeId = null;
+      for (let i = checkedSpesa.length - 1; i >= 0; i--) {
+        const cItem = checkedSpesa[i];
+        if (cItem.articleId) {
+          const cArt = state.articles.find(a => a.id === cItem.articleId);
+          if (cArt && cArt.locations && cArt.locations[marketId]) {
+            originNodeId = cArt.locations[marketId];
+            break;
           }
-          return null;
-        }).filter(id => id && market.nodes.some(n => n.id === id))
-      )];
-
-      if (activeNodeIds.length === 0) {
-        return { orderedTargetNodes: [] };
+        }
+      }
+      if (!originNodeId) {
+        originNodeId = startNodeId;
       }
 
-      // STRICT INDEX ORDER: Sort active nodes by their exact position in market.nodes array.
-      // This ensures Left-to-Right progression (e.g. Ortofrutta -> Banco Frigo -> Aisles -> End).
-      const nodeIndexMap = {};
-      market.nodes.forEach((n, idx) => nodeIndexMap[n.id] = idx);
+      // Collect all node IDs that have remaining unchecked items
+      const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
+      const targetNodeIdsSet = new Set();
+      uncheckedSpesa.forEach(s => {
+        if (s.articleId) {
+          const art = state.articles.find(a => a.id === s.articleId);
+          if (art && art.locations && art.locations[marketId]) {
+            targetNodeIdsSet.add(art.locations[marketId]);
+          }
+        }
+      });
 
-      const orderedTargetNodes = activeNodeIds.sort((a, b) => (nodeIndexMap[a] || 0) - (nodeIndexMap[b] || 0));
-      return { orderedTargetNodes };
+      if (targetNodeIdsSet.size === 0) {
+        return { orderedTargetNodes: [], originNodeId };
+      }
+
+      // GRAPH EXPLORATION (BFS from originNodeId to find closest/connected nodes with items)
+      const orderedTargetNodes = [];
+      const visitedNodes = new Set();
+      let queue = [originNodeId];
+      visitedNodes.add(originNodeId);
+
+      // If origin itself has items, put it first if not already
+      if (targetNodeIdsSet.has(originNodeId)) {
+        orderedTargetNodes.push(originNodeId);
+        targetNodeIdsSet.delete(originNodeId);
+      }
+
+      while (queue.length > 0 && targetNodeIdsSet.size > 0) {
+        const nextQueue = [];
+        for (const curr of queue) {
+          for (const neighbor of (adj[curr] || [])) {
+            if (!visitedNodes.has(neighbor)) {
+              visitedNodes.add(neighbor);
+              nextQueue.push(neighbor);
+              if (targetNodeIdsSet.has(neighbor)) {
+                orderedTargetNodes.push(neighbor);
+                targetNodeIdsSet.delete(neighbor);
+              }
+            }
+          }
+        }
+        queue = nextQueue;
+      }
+
+      // If any unreachable/isolated nodes with items remain, append them safely
+      targetNodeIdsSet.forEach(nodeId => orderedTargetNodes.push(nodeId));
+
+      return { orderedTargetNodes, originNodeId };
     }
 
     // ==========================================
@@ -1010,7 +1059,7 @@
       const market = activeMarket;
       if (!market) return;
 
-      const { orderedTargetNodes } = computeMarketRoute(market.id);
+      const { orderedTargetNodes, originNodeId } = computeMarketRoute(market.id);
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const checkedSpesa = state.spesaList.filter(s => s.checked);
 
@@ -1041,27 +1090,7 @@
         return;
       }
 
-      // ORIGIN RESOLUTION:
-      // 1. Scan checked items in reverse to find the last completed department.
-      // 2. If no items are checked yet, use the 'start' node or the first node of the market.
-      let originNodeId = null;
-      for (let i = checkedSpesa.length - 1; i >= 0; i--) {
-        const cItem = checkedSpesa[i];
-        if (cItem.articleId) {
-          const cArt = state.articles.find(a => a.id === cItem.articleId);
-          if (cArt && cArt.locations && cArt.locations[market.id]) {
-            originNodeId = cArt.locations[market.id];
-            break;
-          }
-        }
-      }
-
-      if (!originNodeId) {
-        const startNode = market.nodes.find(n => n.fixed === 'start');
-        originNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
-      }
-
-      // Compute step-by-step path from origin to current target
+      // Compute step-by-step path from originNodeId to currentTargetId
       let routePathIds = [];
       if (originNodeId && currentTargetId) {
         const adj = getMarketAdjacency(market);
