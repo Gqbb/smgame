@@ -222,23 +222,24 @@
     }
     .custom-picker-trigger:hover { border-color: var(--cyan); }
 
-    .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 12px; position: relative; overflow: hidden; }
-    .map-viewport svg { width: 100%; height: 260px; display: block; }
+    .map-viewport { background: #060a12; border: 1px solid var(--cyan); margin-bottom: 16px; position: relative; overflow: hidden; }
+    .map-viewport svg { width: 100%; height: 280px; display: block; }
     .map-legend { display: flex; justify-content: space-around; padding: 6px; border-top: 1px solid var(--border-dim); font-size: 10px; color: var(--text-muted); background: var(--bg-panel); }
     .legend-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
 
     .route-direction-box {
-      background: linear-gradient(90deg, rgba(34, 211, 238, 0.1) 0%, var(--bg-panel) 100%);
-      border: 1px solid var(--cyan);
-      padding: 12px 14px;
-      margin-bottom: 16px;
+      background: linear-gradient(90deg, rgba(34, 211, 238, 0.14) 0%, var(--bg-panel) 100%);
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 15px rgba(34, 211, 238, 0.15);
+      padding: 16px;
+      margin-bottom: 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
     }
-    .route-dir-title { font-size: 8px; color: var(--cyan); margin-bottom: 4px; }
-    .route-dir-path { font-size: 13px; font-weight: 700; color: #fff; }
+    .route-dir-title { font-size: 9px; color: var(--cyan); margin-bottom: 6px; }
+    .route-dir-path { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.4; }
 
     .current-stage-banner {
       background: linear-gradient(90deg, rgba(251,113,133,0.15) 0%, rgba(15,23,42,1) 100%);
@@ -312,6 +313,40 @@
     }
     .edge-tag button { background: none; border: none; color: var(--pink); cursor: pointer; font-weight: bold; padding: 0; }
 
+    /* Stepper buttons in Catalog Picker */
+    .qty-stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border-dim);
+      padding: 4px 6px;
+    }
+    .stepper-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      width: 26px;
+      height: 26px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .stepper-btn:active { transform: scale(0.92); }
+    .stepper-val {
+      font-weight: 700;
+      font-size: 13px;
+      min-width: 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+    .stepper-val.active {
+      color: var(--yellow);
+    }
+
     /* Custom Retro Modal */
     .modal-overlay {
       position: fixed;
@@ -344,7 +379,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 320px;
+      max-height: 340px;
       overflow-y: auto;
       margin-bottom: 16px;
       border: 1px solid var(--border-dim);
@@ -354,6 +389,7 @@
     .modal-check-item, .modal-picker-item {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 10px;
       padding: 10px;
       background: var(--bg-card);
@@ -387,7 +423,7 @@
   </nav>
 
   <main>
-    <!-- VIEW 1: GUIDED RUN -->
+    <!-- VIEW 1: GUIDED RUN (NO GRAPH, CLEAN DIRECTION BOX) -->
     <section id="view-run" class="view active">
       <div class="market-selector-bar">
         <span style="font-size:10px; color:var(--text-muted);" id="lbl-market-sel">SUPERMERCATO:</span>
@@ -395,15 +431,6 @@
           <span id="active-market-name-label">Seleziona supermercato...</span>
           <span>▼</span>
         </button>
-      </div>
-
-      <div class="map-viewport">
-        <svg id="graph-svg" viewBox="0 0 640 320"></svg>
-        <div class="map-legend">
-          <span><i class="legend-dot" style="background:var(--pink)"></i><span id="leg-current">TAPPA</span></span>
-          <span><i class="legend-dot" style="background:var(--cyan)"></i><span id="leg-path">PERCORSO</span></span>
-          <span><i class="legend-dot" style="background:var(--green)"></i><span id="leg-done">FATTO</span></span>
-        </div>
       </div>
 
       <div id="run-content"></div>
@@ -424,17 +451,7 @@
           </div>
           <div class="input-row">
             <input type="text" id="spesa-item-name-input" placeholder="Nome articolo" style="flex:2;" />
-            <input type="text" id="spesa-qty-input" placeholder="Quantità" style="flex:1;" />
-            <select id="spesa-unit-select" style="width: 85px;">
-              <option value="pz">pz</option>
-              <option value="kg">kg</option>
-              <option value="g">g</option>
-              <option value="L">L</option>
-              <option value="ml">ml</option>
-              <option value="conf">conf</option>
-              <option value="bott">bott</option>
-              <option value="lattina">lattina</option>
-            </select>
+            <input type="text" id="spesa-qty-input" placeholder="Quantità (opz)" style="flex:1;" />
           </div>
           <div class="input-row" style="margin-bottom:0;">
             <button class="btn btn-green" id="add-to-spesa-btn" onclick="addCustomArticleToSpesa()" style="flex:1;">AGGIUNGI</button>
@@ -579,14 +596,14 @@
     </div>
   </div>
 
-  <!-- CATALOG SEARCH & QTY MODAL -->
+  <!-- CATALOG STEPPER PICKER MODAL -->
   <div class="modal-overlay" id="catalog-picker-modal">
     <div class="modal-box" style="max-width:520px;">
       <div class="modal-title pixel-font" id="cat-picker-title">SCEGLI DAL CATALOGO</div>
       <div style="margin-bottom: 12px;">
         <input type="text" id="catalog-search-input" placeholder="Cerca articolo..." oninput="renderCatalogPickerList()" />
       </div>
-      <div class="modal-checklist" id="catalog-picker-list" style="max-height:300px;"></div>
+      <div class="modal-checklist" id="catalog-picker-list" style="max-height:340px;"></div>
       <div style="display:flex; gap:8px;">
         <button class="btn btn-pink" style="flex:1;" onclick="closeCatalogPickerModal()">ANNULLA</button>
         <button class="btn btn-green" style="flex:1;" onclick="confirmCatalogPickerSelection()">AGGIUNGI ALLA SPESA</button>
@@ -637,14 +654,11 @@
         navList: "2. LISTA",
         navBuilder: "3. GRAFO",
         marketSel: "SUPERMERCATO:",
-        legCurrent: "TAPPA",
-        legPath: "PERCORSO",
-        legDone: "FATTO",
         subSpesa: "SPESA",
         subCatalog: "CATALOGO",
         addSpesa: "+ AGGIUNGI ALLA LISTA SPESA",
         spesaPlaceholder: "Nome articolo",
-        qtyPlaceholder: "Quantità",
+        qtyPlaceholder: "Quantità (opz)",
         btnAdd: "AGGIUNGI",
         btnPickCatalog: "+ SCEGLI DAL CATALOGO",
         cartItems: "TUTTI GLI ARTICOLI DA COMPRARE",
@@ -657,7 +671,6 @@
         newMarket: "+ NUOVO SUPERMERCATO",
         marketNamePlaceholder: "Nome",
         marketCityPlaceholder: "Città / Luogo",
-        manageMarkets: "GESTISCI SUPERMERCATI E REPARTI",
         modalCancel: "ANNULLA",
         modalSave: "SALVA LINK",
         modalClose: "CHIUDI",
@@ -671,7 +684,7 @@
         missionDoneSub: "Tutti gli articoli di questa spesa sono nel carrello.",
         newRun: "NUOVA SPESA",
         nextStop: "PROSSIMA TAPPA",
-        routeDirLabel: "PERCORSO GUIDATO:",
+        routeDirLabel: "SPOSTATI VERSO:",
         unassignedWarn: "⚠ Articolo non associato ad alcun reparto in questo supermercato",
         emptyList: "La lista della spesa è vuota. Aggiungi articoli sopra.",
         emptyCat: "Nessun articolo nel catalogo. Creane uno sopra.",
@@ -683,7 +696,6 @@
         configArt: "CONFIGURA POSIZIONI ARTICOLO",
         unassignedOpt: "-- Non assegnato --",
         selectMarketPrompt: "SELEZIONA SUPERMERCATO",
-        selectArticlePrompt: "SELEZIONA DAL CATALOGO",
         noMarketsAvailable: "Nessun supermercato disponibile",
         noArticlesAvailable: "Nessun articolo nel catalogo",
         catPickerTitle: "SCEGLI DAL CATALOGO",
@@ -695,14 +707,11 @@
         navList: "2. LIST",
         navBuilder: "3. GRAPH",
         marketSel: "SUPERMARKET:",
-        legCurrent: "CURRENT",
-        legPath: "PATH",
-        legDone: "DONE",
         subSpesa: "SHOPPING",
         subCatalog: "CATALOG",
         addSpesa: "+ ADD TO SHOPPING LIST",
         spesaPlaceholder: "Item name",
-        qtyPlaceholder: "Quantity",
+        qtyPlaceholder: "Quantity (opt)",
         btnAdd: "ADD",
         btnPickCatalog: "+ PICK FROM CATALOG",
         cartItems: "ALL ITEMS TO BUY",
@@ -715,7 +724,6 @@
         newMarket: "+ NEW SUPERMARKET",
         marketNamePlaceholder: "Name",
         marketCityPlaceholder: "City / Location",
-        manageMarkets: "MANAGE SUPERMARKETS & AISLES",
         modalCancel: "CANCEL",
         modalSave: "SAVE LINKS",
         modalClose: "CLOSE",
@@ -729,7 +737,7 @@
         missionDoneSub: "All items for this trip are in your cart.",
         newRun: "NEW SHOPPING",
         nextStop: "NEXT STOP",
-        routeDirLabel: "GUIDED ROUTE:",
+        routeDirLabel: "HEAD TO:",
         unassignedWarn: "⚠ Item not assigned to any aisle in this supermarket",
         emptyList: "Shopping list is empty. Add items above.",
         emptyCat: "No items in catalog. Create one above.",
@@ -741,7 +749,6 @@
         configArt: "CONFIGURE ITEM POSITIONS",
         unassignedOpt: "-- Unassigned --",
         selectMarketPrompt: "SELECT SUPERMARKET",
-        selectArticlePrompt: "SELECT FROM CATALOG",
         noMarketsAvailable: "No supermarkets available",
         noArticlesAvailable: "No items in catalog",
         catPickerTitle: "PICK FROM CATALOG",
@@ -752,7 +759,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v15_state';
+    const STORAGE_KEY = 'krillcart_v16_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -767,12 +774,13 @@
     let currentModalContext = { marketId: null, sourceNodeId: null };
     let currentEditingNodeContext = { marketId: null, nodeId: null };
     let currentEditingArticleId = null;
+    let catalogPickerCounts = {}; // { articleId: count }
 
     function loadState() {
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v14_state') || localStorage.getItem('krillcart_v13_state') || localStorage.getItem('krillcart_v12_state') || localStorage.getItem('krillcart_v11_state');
+          raw = localStorage.getItem('krillcart_v15_state') || localStorage.getItem('krillcart_v14_state') || localStorage.getItem('krillcart_v13_state') || localStorage.getItem('krillcart_v12_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -807,9 +815,6 @@
       document.getElementById('nav-list').textContent = t('navList');
       document.getElementById('nav-builder').textContent = t('navBuilder');
       document.getElementById('lbl-market-sel').textContent = t('marketSel');
-      document.getElementById('leg-current').textContent = t('legCurrent');
-      document.getElementById('leg-path').textContent = t('legPath');
-      document.getElementById('leg-done').textContent = t('legDone');
       document.getElementById('sub-spesa-btn').textContent = t('subSpesa');
       document.getElementById('sub-catalog-btn').textContent = t('subCatalog');
       document.getElementById('lbl-add-spesa').textContent = t('addSpesa');
@@ -1000,7 +1005,6 @@
 
       const container = document.getElementById('run-content');
       if (state.markets.length === 0) {
-        document.getElementById('graph-svg').innerHTML = '';
         container.innerHTML = `<div class="empty-state">${t('emptyMarkets')}</div>`;
         return;
       }
@@ -1008,7 +1012,7 @@
       const market = activeMarket;
       if (!market) return;
 
-      const { orderedTargetNodes, fullWalkPath } = computeMarketRoute(market.id);
+      const { orderedTargetNodes } = computeMarketRoute(market.id);
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const checkedSpesa = state.spesaList.filter(s => s.checked);
 
@@ -1020,21 +1024,22 @@
         })
       ) || null;
 
-      renderSvgMap(document.getElementById('graph-svg'), market, {
-        fullWalkPath,
-        orderedTargetNodes,
-        currentTargetId,
-        uncheckedSpesa,
-        builderMode: false
-      });
-
       if (state.spesaList.length === 0) {
         container.innerHTML = `<div class="empty-state">${t('emptyList')}</div>`;
         return;
       }
 
       if (uncheckedSpesa.length === 0) {
+        const endNode = market.nodes.find(n => n.fixed === 'end');
+        const endName = endNode ? endNode.name : 'Casse';
         container.innerHTML = `
+          <div class="route-direction-box" style="border-color: var(--green);">
+            <div>
+              <div class="route-dir-title pixel-font" style="color:var(--green);">DESTINAZIONE FINALE:</div>
+              <div class="route-dir-path">Vai alle <span style="color:var(--green);">${escapeHtml(endName)}</span></div>
+            </div>
+            <div style="font-size:22px;">🏁</div>
+          </div>
           <div class="arcade-box highlight-cyan" style="text-align:center; padding:24px;">
             <div class="pixel-font" style="color:var(--green); font-size:12px; margin-bottom:10px;">${t('missionDone')}</div>
             <div style="font-size:12px; color:var(--text-main); margin-bottom:16px;">${t('missionDoneSub')}</div>
@@ -1044,25 +1049,39 @@
         return;
       }
 
-      // Compute route progression text for the direction box
-      let prevNodeName = "Ingresso";
-      let nextNodeName = getMarketNodeLabel(market.id, currentTargetId);
+      // Compute clear origin -> destination box
+      let originName = "Ingresso";
       const startNode = market.nodes.find(n => n.fixed === 'start');
-      if (startNode) prevNodeName = startNode.name;
+      if (startNode) originName = startNode.name;
+
+      // If user already checked items in a known aisle, use that as current position
+      for (let i = checkedSpesa.length - 1; i >= 0; i--) {
+        const cItem = checkedSpesa[i];
+        if (cItem.articleId) {
+          const cArt = state.articles.find(a => a.id === cItem.articleId);
+          if (cArt && cArt.locations && cArt.locations[market.id]) {
+            originName = getMarketNodeLabel(market.id, cArt.locations[market.id]);
+            break;
+          }
+        }
+      }
+
+      let destName = currentTargetId ? getMarketNodeLabel(market.id, currentTargetId) : "Reparto non assegnato";
 
       let html = `
         <div class="route-direction-box">
           <div>
             <div class="route-dir-title pixel-font">${t('routeDirLabel')}</div>
-            <div class="route-dir-path">${escapeHtml(prevNodeName)} ➔ <span style="color:var(--cyan);">${escapeHtml(nextNodeName)}</span></div>
+            <div class="route-dir-path">
+              ${originName === destName 
+                ? `<span style="color:var(--pink);">SEI GIÀ IN: ${escapeHtml(destName)}</span>` 
+                : `${escapeHtml(originName)} <span style="color:var(--pink);">➔</span> <span style="color:var(--cyan);">${escapeHtml(destName)}</span>`
+              }
+            </div>
           </div>
-          <div style="font-size:18px;">🛒</div>
+          <div style="font-size:20px;">🧭</div>
         </div>
 
-        <div class="current-stage-banner">
-          <div class="stage-kicker pixel-font">${t('nextStop')}</div>
-          <h2 class="stage-title">${escapeHtml(getMarketNodeLabel(market.id, currentTargetId))}</h2>
-        </div>
         <div class="item-list">
       `;
 
@@ -1077,10 +1096,11 @@
         nodeItems.forEach(item => {
           const art = state.articles.find(a => a.id === item.articleId);
           const name = art ? art.name : item.name;
+          const qtyBadge = item.qty ? ` <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span>` : '';
           html += `
             <div class="item-card ${isCurrent ? 'current-aisle' : ''}" onclick="toggleSpesaItem('${item.id}')">
               <div class="item-info">
-                <span class="item-name">${escapeHtml(name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
+                <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
                 <span class="item-meta">${isCurrent ? '★ ' : ''}${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
               </div>
               <div class="check-box"></div>
@@ -1097,10 +1117,11 @@
 
       unassignedItems.forEach(item => {
         const name = item.articleId ? (state.articles.find(a => a.id === item.articleId)?.name || item.name) : item.name;
+        const qtyBadge = item.qty ? ` <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span>` : '';
         html += `
           <div class="item-card" onclick="toggleSpesaItem('${item.id}')" style="border-left: 4px solid var(--yellow);">
             <div class="item-info">
-              <span class="item-name">${escapeHtml(name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
+              <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
               <span class="item-meta" style="color:var(--yellow);">${t('unassignedWarn')}</span>
             </div>
             <div class="check-box"></div>
@@ -1112,10 +1133,11 @@
         const art = item.articleId ? state.articles.find(a => a.id === item.articleId) : null;
         const name = art ? art.name : item.name;
         const nodeId = art && art.locations ? art.locations[market.id] : null;
+        const qtyBadge = item.qty ? ` (${escapeHtml(item.qty)})` : '';
         html += `
           <div class="item-card checked" onclick="toggleSpesaItem('${item.id}')">
             <div class="item-info">
-              <span class="item-name">${escapeHtml(name)} (${escapeHtml(item.qty)})</span>
+              <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
               <span class="item-meta">${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
             </div>
             <div class="check-box">✓</div>
@@ -1130,13 +1152,7 @@
     function renderSvgMap(svgEl, market, opts = {}) {
       if (!svgEl || !market) return;
       updateMarketNodeCoordinates(market);
-      const {
-        fullWalkPath = [],
-        orderedTargetNodes = [],
-        currentTargetId = null,
-        uncheckedSpesa = [],
-        builderMode = false
-      } = opts;
+      const { builderMode = false } = opts;
 
       let svgHtml = '';
 
@@ -1151,54 +1167,23 @@
         const a = market.nodes.find(n => n.id === aId);
         const b = market.nodes.find(n => n.id === bId);
         if (a && b) {
-          const edgeColor = builderMode ? '#22d3ee' : '#1e293b';
-          const edgeWidth = builderMode ? '2.5' : '2';
-          svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${edgeColor}" stroke-width="${edgeWidth}"/>`;
+          svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#22d3ee" stroke-width="2.5"/>`;
         }
       });
-
-      if (!builderMode) {
-        for (let i = 0; i < fullWalkPath.length - 1; i++) {
-          const a = market.nodes.find(n => n.id === fullWalkPath[i]);
-          const b = market.nodes.find(n => n.id === fullWalkPath[i + 1]);
-          if (a && b) {
-            svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#22d3ee" stroke-width="3" stroke-dasharray="6,4"/>`;
-          }
-        }
-      }
 
       market.nodes.forEach(node => {
         const isConnected = market.edges.some(([a, b]) => a === node.id || b === node.id);
         let fill = '#0f172a';
         let stroke = '#475569';
-        let r = 8;
+        let r = 9;
         let labelColor = '#94a3b8';
 
-        if (builderMode) {
-          if (node.fixed === 'start' || node.fixed === 'end') {
-            fill = '#fb7185'; stroke = '#fff'; r = 10; labelColor = '#fb7185';
-          } else if (isConnected) {
-            fill = '#22d3ee'; stroke = '#090e1a'; r = 9; labelColor = '#22d3ee';
-          } else {
-            fill = '#0f172a'; stroke = '#facc15'; r = 9; labelColor = '#facc15';
-          }
+        if (node.fixed === 'start' || node.fixed === 'end') {
+          fill = '#fb7185'; stroke = '#fff'; r = 10; labelColor = '#fb7185';
+        } else if (isConnected) {
+          fill = '#22d3ee'; stroke = '#090e1a'; r = 9; labelColor = '#22d3ee';
         } else {
-          const isCurrent = node.id === currentTargetId;
-          const isTarget = orderedTargetNodes.includes(node.id);
-          const hasRemainingItems = uncheckedSpesa.some(s => {
-            if (!s.articleId) return false;
-            const art = state.articles.find(a => a.id === s.articleId);
-            return art && art.locations && art.locations[market.id] === node.id;
-          });
-
-          if (isCurrent) {
-            fill = '#fb7185'; stroke = '#fff'; r = 12; labelColor = '#fb7185';
-            svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="20" fill="rgba(251,113,133,0.22)"/>`;
-          } else if (isTarget && hasRemainingItems) {
-            fill = '#22d3ee'; stroke = '#090e1a'; r = 10;
-          } else if (isTarget && !hasRemainingItems) {
-            fill = '#34d399'; stroke = '#090e1a'; r = 10;
-          }
+          fill = '#0f172a'; stroke = '#facc15'; r = 9; labelColor = '#facc15';
         }
 
         svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
@@ -1206,11 +1191,6 @@
       });
 
       svgEl.innerHTML = svgHtml;
-    }
-
-    function switchRunMarket(marketId) {
-      state.activeRunMarketId = marketId;
-      saveState();
     }
 
     function resetAllChecks() {
@@ -1247,11 +1227,12 @@
               meta = 'Catalogo';
             }
           }
+          const qtyBadge = item.qty ? ` <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span>` : '';
 
           return `
             <div class="item-card ${item.checked ? 'checked' : ''}">
               <div class="item-info" onclick="toggleSpesaItem('${item.id}')" style="flex:1;">
-                <span class="item-name">${escapeHtml(name)} <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span></span>
+                <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
                 <span class="item-meta">${meta}</span>
               </div>
               <button class="btn btn-pink btn-sm" onclick="deleteSpesaItem('${item.id}')">X</button>
@@ -1266,7 +1247,8 @@
         return;
       }
 
-      catalogEl.innerHTML = state.articles.map(art => `
+      const sortedArts = [...state.articles].sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
+      catalogEl.innerHTML = sortedArts.map(art => `
         <div class="catalog-item-card" onclick="openArticleModal('${art.id}')">
           <span style="font-weight:700; color:var(--cyan); font-size:14px;">${escapeHtml(art.name)}</span>
           <span style="font-size:10px; color:var(--text-muted);">&gt;</span>
@@ -1293,24 +1275,98 @@
     function addCustomArticleToSpesa() {
       const input = document.getElementById('spesa-item-name-input');
       const qtyInput = document.getElementById('spesa-qty-input');
-      const unitSelect = document.getElementById('spesa-unit-select');
 
       const name = input.value.trim();
       const rawQty = qtyInput.value.trim();
       if (!name) return;
 
-      const qty = rawQty ? `${rawQty} ${unitSelect.value}` : `1 ${unitSelect.value}`;
-
       state.spesaList.push({
         id: 'spesa_' + Date.now(),
         articleId: null,
         name,
-        qty,
+        qty: rawQty || '',
         checked: false
       });
 
       input.value = '';
       qtyInput.value = '';
+      saveState();
+    }
+
+    // --- CATALOG STEPPER PICKER MODAL ---
+    function openCatalogPickerModal() {
+      catalogPickerCounts = {};
+      document.getElementById('catalog-search-input').value = '';
+      renderCatalogPickerList();
+      document.getElementById('catalog-picker-modal').classList.add('active');
+    }
+
+    function closeCatalogPickerModal() {
+      document.getElementById('catalog-picker-modal').classList.remove('active');
+      catalogPickerCounts = {};
+    }
+
+    function changeCatalogStepper(articleId, delta) {
+      const current = catalogPickerCounts[articleId] || 0;
+      const next = Math.max(0, current + delta);
+      if (next === 0) {
+        delete catalogPickerCounts[articleId];
+      } else {
+        catalogPickerCounts[articleId] = next;
+      }
+      renderCatalogPickerList();
+    }
+
+    function renderCatalogPickerList() {
+      const listEl = document.getElementById('catalog-picker-list');
+      const query = document.getElementById('catalog-search-input').value.trim().toLowerCase();
+
+      if (state.articles.length === 0) {
+        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:12px;">${t('noArticlesAvailable')}</div>`;
+        return;
+      }
+
+      const filtered = [...state.articles]
+        .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }))
+        .filter(a => a.name.toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:12px;">Nessun articolo trovato</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(art => {
+        const count = catalogPickerCounts[art.id] || 0;
+        return `
+          <div class="modal-picker-item" style="cursor:default;">
+            <span style="font-weight:700; color:${count > 0 ? 'var(--cyan)' : 'var(--text-main)'}; font-size:13px;">${escapeHtml(art.name)}</span>
+            <div class="qty-stepper">
+              <button class="stepper-btn" onclick="changeCatalogStepper('${art.id}', -1)">-</button>
+              <span class="stepper-val ${count > 0 ? 'active' : ''}">${count}</span>
+              <button class="stepper-btn" onclick="changeCatalogStepper('${art.id}', 1)">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function confirmCatalogPickerSelection() {
+      Object.entries(catalogPickerCounts).forEach(([articleId, count], idx) => {
+        if (count > 0) {
+          const art = state.articles.find(a => a.id === articleId);
+          if (art) {
+            state.spesaList.push({
+              id: 'spesa_' + Date.now() + '_' + idx,
+              articleId: art.id,
+              name: art.name,
+              qty: count > 1 ? `x${count}` : '',
+              checked: false
+            });
+          }
+        }
+      });
+
+      closeCatalogPickerModal();
       saveState();
     }
 
@@ -1676,7 +1732,7 @@
         checklistArea.innerHTML = otherNodes.map(n => {
           const isChecked = connectedIds.includes(n.id);
           return `
-            <label class="modal-check-item">
+            <label class="modal-check-item" style="justify-content:flex-start;">
               <input type="checkbox" value="${n.id}" ${isChecked ? 'checked' : ''} />
               <div>
                 <div style="font-weight:700; font-size:12px; color:var(--text-main);">${escapeHtml(n.name)}</div>
