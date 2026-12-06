@@ -909,7 +909,7 @@
     }
 
     // =========================================================
-    // ROUTING ENGINE v35
+    // ROUTING ENGINE v36
     // BFS sullo stato (nodo precedente, nodo corrente):
     // impedisce l'inversione immediata senza vietare di
     // visitare nuovamente nodi già incontrati.
@@ -932,8 +932,14 @@
         const currentState = queue[stateIndex];
 
         for (const neighbor of (adj[currentState.current] || [])) {
-          // Divieto assoluto di tornare al nodo appena lasciato.
-          if (neighbor === currentState.previous) continue;
+          // Vietata l'inversione immediata su tutti i nodi con alternative.
+          // Unica eccezione: vicolo cieco (grado 1), dove tornare al nodo
+          // precedente e' matematicamente obbligatorio per poter proseguire.
+          // Esempio nel Visotto di Villotta: uscita dalla Macelleria.
+          const isForcedDeadEndReturn =
+            neighbor === currentState.previous &&
+            (adj[currentState.current] || []).length === 1;
+          if (neighbor === currentState.previous && !isForcedDeadEndReturn) continue;
 
           const key = JSON.stringify([currentState.current, neighbor]);
           if (seen.has(key)) continue;
@@ -1045,25 +1051,17 @@
         return id && validNodeIds.has(id) ? id : null;
       }
 
-      // La posizione fisica salvata ha precedenza sulla cronologia degli
-      // articoli spuntati: deselezionare o rimuovere un articolo non deve
-      // teletrasportare l'utente a un reparto visitato in precedenza.
-      const progress = state.routeProgressByMarket?.[marketId];
-      const savedCurrentIsValid = progress?.currentNodeId &&
-        validNodeIds.has(progress.currentNodeId);
-
-      let originNodeId = savedCurrentIsValid ? progress.currentNodeId : null;
-      if (!originNodeId) {
-        for (const item of checkedSpesa) {
-          originNodeId = getItemNodeId(item);
-          if (originNodeId) break;
-        }
+      let originNodeId = null;
+      for (const item of checkedSpesa) {
+        originNodeId = getItemNodeId(item);
+        if (originNodeId) break;
       }
       if (!originNodeId) originNodeId = startNodeId;
 
-      // Il nodo precedente è quello realmente lasciato per arrivare qui.
-      // Non viene dedotto dal reparto dell'articolo spuntato prima.
-      const previousNodeId = savedCurrentIsValid
+      // Il precedente è il nodo da cui si è appena arrivati, non il reparto
+      // dell'articolo spuntato prima: viene salvato al raggiungimento della tappa.
+      const progress = state.routeProgressByMarket?.[marketId];
+      const previousNodeId = progress?.currentNodeId === originNodeId
         ? (progress.previousNodeId ?? null)
         : null;
 
@@ -1077,12 +1075,8 @@
       }
 
       // Simula un unico percorso continuo. Ogni tratta eredita gli ultimi
-      // due nodi della precedente: l'inversione immediata è sempre vietata.
-      // La priorità è: meno archi, poi meno ripetizioni dei reparti obbligatori.
-      // Se serve, è quindi preferibile ripassare da un reparto obbligatorio
-      // già visitato piuttosto che invertire subito la direzione.
-      // Un reparto obbligatorio attraversato prima della sua destinazione
-      // viene considerato già visitato.
+      // due nodi della precedente. Un reparto obbligatorio attraversato prima
+      // della sua destinazione viene considerato già visitato.
       function buildContinuousRoute(order) {
         let current = originNodeId;
         let previous = previousNodeId;
@@ -1161,7 +1155,7 @@
       let bestRoute = buildContinuousRoute(optimizedOrder);
       // 2-opt euristico, sempre rivalutato sul percorso continuo effettivo.
       // Prima minimizza gli archi; a parità, minimizza le ripetizioni obbligatorie.
-      for (let pass = 0; pass < 3; pass++) {
+      for (let pass = 0; pass < 5; pass++) {
         let improved = false;
         for (let i = 0; i < optimizedOrder.length - 1; i++) {
           for (let j = i + 1; j < optimizedOrder.length; j++) {
