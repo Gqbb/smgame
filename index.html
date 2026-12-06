@@ -783,7 +783,7 @@
     // ==========================================
     // 1. ROBUST STORAGE & MIGRATION SAFETY
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v25_state';
+    const STORAGE_KEY = 'krillcart_v26_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -807,7 +807,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v24_state') || localStorage.getItem('krillcart_v23_state') || localStorage.getItem('krillcart_v22_state');
+          raw = localStorage.getItem('krillcart_v25_state') || localStorage.getItem('krillcart_v24_state') || localStorage.getItem('krillcart_v23_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -879,7 +879,7 @@
     }
 
     // ==========================================
-    // 2. ABSOLUTE FORWARD PROGRESSION ENGINE
+    // 2. REWRITTEN ZERO-BASED ROUTING ENGINE
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -941,6 +941,7 @@
 
       updateMarketNodeCoordinates(market);
 
+      // Collect unique node IDs of items that are NOT checked yet
       const activeNodeIds = [...new Set(
         state.spesaList.filter(s => !s.checked).map(s => {
           if (s.articleId) {
@@ -955,7 +956,8 @@
         return { orderedTargetNodes: [] };
       }
 
-      // Strict sequential sorting based on market graph node index order (Left-to-Right progression)
+      // STRICT INDEX ORDER: Sort active nodes by their exact position in market.nodes array.
+      // This ensures Left-to-Right progression (e.g. Ortofrutta -> Banco Frigo -> Aisles -> End).
       const nodeIndexMap = {};
       market.nodes.forEach((n, idx) => nodeIndexMap[n.id] = idx);
 
@@ -1039,12 +1041,10 @@
         return;
       }
 
-      // CRITICAL FIX: Determine current origin correctly.
-      // 1. Look at the last checked item's location.
-      // 2. If none checked, look at the first upcoming target node itself (so origin = current target if we just arrived, or start node).
+      // ORIGIN RESOLUTION:
+      // 1. Scan checked items in reverse to find the last completed department.
+      // 2. If no items are checked yet, use the 'start' node or the first node of the market.
       let originNodeId = null;
-      const startNode = market.nodes.find(n => n.fixed === 'start');
-
       for (let i = checkedSpesa.length - 1; i >= 0; i--) {
         const cItem = checkedSpesa[i];
         if (cItem.articleId) {
@@ -1057,10 +1057,11 @@
       }
 
       if (!originNodeId) {
+        const startNode = market.nodes.find(n => n.fixed === 'start');
         originNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
       }
 
-      // Compute step-by-step corridor path between current origin and target
+      // Compute step-by-step path from origin to current target
       let routePathIds = [];
       if (originNodeId && currentTargetId) {
         const adj = getMarketAdjacency(market);
