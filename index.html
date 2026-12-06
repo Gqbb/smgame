@@ -773,7 +773,7 @@
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v30_state';
+    const STORAGE_KEY = 'krillcart_v32_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -797,7 +797,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v29_state') || localStorage.getItem('krillcart_v28_state') || localStorage.getItem('krillcart_v27_state');
+          raw = localStorage.getItem('krillcart_v31_state') || localStorage.getItem('krillcart_v30_state') || localStorage.getItem('krillcart_v29_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -869,7 +869,7 @@
     }
 
     // ==========================================
-    // 2. STABLE TOPOLOGICAL GRAPH ROUTING ENGINE
+    // 2. CHRONOLOGICAL ROUTING ENGINE (v32)
     // ==========================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -935,7 +935,7 @@
       const startNode = market.nodes.find(n => n.fixed === 'start');
       const startNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
 
-      // Stable Top-level Target Nodes Collection
+      // 1. Gather all remaining unchecked targets
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const targetNodeIdsSet = new Set();
       uncheckedSpesa.forEach(s => {
@@ -951,13 +951,14 @@
         return { orderedTargetNodes: [], originNodeId: startNodeId };
       }
 
-      // Determine precise topological origin from last checked item's location
-      const checkedSpesa = state.spesaList.filter(s => s.checked);
-      let originNodeId = null;
-      let prevTransitNodeId = null;
+      // 2. Determine precise current position: location of the ABSOLUTE LAST checked item chronologically
+      const checkedSpesa = state.spesaList
+        .filter(s => s.checked && s.checkedAt)
+        .sort((a, b) => b.checkedAt - a.checkedAt);
 
+      let originNodeId = null;
       if (checkedSpesa.length > 0) {
-        const lastChecked = checkedSpesa[checkedSpesa.length - 1];
+        const lastChecked = checkedSpesa[0];
         if (lastChecked.articleId) {
           const art = state.articles.find(a => a.id === lastChecked.articleId);
           if (art && art.locations && art.locations[marketId]) {
@@ -970,7 +971,7 @@
         originNodeId = startNodeId;
       }
 
-      // Find shortest paths from origin to all remaining targets, ordering by graph proximity
+      // 3. Compute shortest path ordering from originNodeId to remaining targets
       const orderedTargetNodes = [];
       let currentLoc = originNodeId;
 
@@ -1171,7 +1172,10 @@
     }
 
     function resetAllChecks() {
-      state.spesaList.forEach(s => s.checked = false);
+      state.spesaList.forEach(s => {
+        s.checked = false;
+        delete s.checkedAt;
+      });
       saveState();
     }
 
@@ -1561,6 +1565,7 @@
       const item = state.spesaList.find(s => s.id === id);
       if (item) {
         item.checked = !item.checked;
+        item.checkedAt = item.checked ? Date.now() : 0;
         saveState();
       }
     }
