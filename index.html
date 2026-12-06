@@ -300,6 +300,31 @@
     }
     .edge-tag button { background: none; border: none; color: var(--pink); cursor: pointer; font-weight: bold; padding: 0; }
 
+    /* Fixed Map Legend Styles */
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 10px 14px;
+      background: var(--bg-deep);
+      border-top: 1px solid var(--border-dim);
+      font-size: 10px;
+      color: var(--text-muted);
+      align-items: center;
+      justify-content: center;
+    }
+    .map-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
     .qty-stepper {
       display: flex;
       align-items: center;
@@ -773,7 +798,7 @@
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v34_state';
+    const STORAGE_KEY = 'krillcart_v37_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -798,12 +823,12 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v33_state') || localStorage.getItem('krillcart_v32_state') || localStorage.getItem('krillcart_v31_state');
+          raw = localStorage.getItem('krillcart_v36_state') || localStorage.getItem('krillcart_v35_state') || localStorage.getItem('krillcart_v34_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
-            markets: parsed.markets || [],
+            markets: (parsed.markets || []).map(m => ({ ...m, preferredSequence: m.preferredSequence || [] })),
             articles: parsed.articles || [],
             spesaList: parsed.spesaList || [],
             activeRunMarketId: parsed.activeRunMarketId || null,
@@ -871,7 +896,7 @@
     }
 
     // =========================================================
-    // 2. FLUID SERPENTINE ROUTING ENGINE WITH NO-U-TURN (v34)
+    // 2. ROUTING ENGINE WITH PREFERRED SEQUENCE & NO-U-TURN
     // =========================================================
     function getMarketAdjacency(market) {
       const adj = {};
@@ -908,12 +933,6 @@
       });
     }
 
-    // =========================================================
-    // ROUTING ENGINE v36
-    // BFS sullo stato (nodo precedente, nodo corrente):
-    // impedisce l'inversione immediata senza vietare di
-    // visitare nuovamente nodi già incontrati.
-    // =========================================================
     function bfsShortestPathWithNoBacktrack(startId, endId, prevNodeId, adj) {
       if (startId == null || endId == null) return null;
       if (startId === endId) return [startId];
@@ -932,10 +951,6 @@
         const currentState = queue[stateIndex];
 
         for (const neighbor of (adj[currentState.current] || [])) {
-          // Vietata l'inversione immediata su tutti i nodi con alternative.
-          // Unica eccezione: vicolo cieco (grado 1), dove tornare al nodo
-          // precedente e' matematicamente obbligatorio per poter proseguire.
-          // Esempio nel Visotto di Villotta: uscita dalla Macelleria.
           const isForcedDeadEndReturn =
             neighbor === currentState.previous &&
             (adj[currentState.current] || []).length === 1;
@@ -961,7 +976,6 @@
         if (goalIndex !== -1) break;
       }
 
-      // Nessun collegamento valido: non inventare mai un arco.
       if (goalIndex === -1) return null;
 
       const path = [];
@@ -970,49 +984,6 @@
       }
       path.reverse();
       return path;
-    }
-
-    // Distanze e cammini minimi ordinari fra tutte le coppie.
-    // Un cammino minimo non contiene mai un'inversione immediata.
-    function buildAllPairsPaths(nodeIds, adj) {
-      const paths = new Map();
-
-      for (const source of nodeIds) {
-        const queue = [source];
-        const parent = new Map([[source, null]]);
-        let head = 0;
-
-        while (head < queue.length) {
-          const current = queue[head++];
-
-          for (const next of (adj[current] || [])) {
-            if (parent.has(next)) continue;
-            parent.set(next, current);
-            queue.push(next);
-          }
-        }
-
-        const fromSource = new Map();
-        for (const destination of nodeIds) {
-          if (!parent.has(destination)) {
-            fromSource.set(destination, null);
-            continue;
-          }
-
-          const path = [];
-          let cursor = destination;
-          while (cursor !== null) {
-            path.push(cursor);
-            cursor = parent.get(cursor);
-          }
-          path.reverse();
-          fromSource.set(destination, path);
-        }
-
-        paths.set(source, fromSource);
-      }
-
-      return paths;
     }
 
     function computeMarketRoute(marketId) {
@@ -1029,7 +1000,6 @@
       const startNodeId = startNode ? startNode.id : market.nodes[0].id;
       const endNodeId = endNode ? endNode.id : null;
 
-      // Solo i reparti con articoli ancora da comprare sono tappe obbligatorie.
       const requiredSet = new Set();
       for (const item of state.spesaList.filter(item => !item.checked)) {
         if (!item.articleId) continue;
@@ -1058,8 +1028,6 @@
       }
       if (!originNodeId) originNodeId = startNodeId;
 
-      // Il precedente è il nodo da cui si è appena arrivati, non il reparto
-      // dell'articolo spuntato prima: viene salvato al raggiungimento della tappa.
       const progress = state.routeProgressByMarket?.[marketId];
       const previousNodeId = progress?.currentNodeId === originNodeId
         ? (progress.previousNodeId ?? null)
@@ -1074,9 +1042,6 @@
         return legCache.get(key);
       }
 
-      // Simula un unico percorso continuo. Ogni tratta eredita gli ultimi
-      // due nodi della precedente. Un reparto obbligatorio attraversato prima
-      // della sua destinazione viene considerato già visitato.
       function buildContinuousRoute(order) {
         let current = originNodeId;
         let previous = previousNodeId;
@@ -1118,43 +1083,56 @@
         return { distance, repeats, orderedTargets, fullPath, unreachable: null };
       }
 
-      // Greedy continuo: rimuove anche i target obbligatori incontrati lungo
-      // il tragitto, così non vengono visitati di nuovo inutilmente.
-      const remaining = new Set(requiredSet);
-      remaining.delete(originNodeId);
-      const greedyOrder = [];
-      let current = originNodeId;
-      let previous = previousNodeId;
-      while (remaining.size > 0) {
-        let bestTarget = null;
-        let bestPath = null;
-        let bestDistance = Infinity;
-        for (const targetId of remaining) {
-          const path = getLeg(current, targetId, previous);
-          if (!path) continue;
-          const distance = path.length - 1;
-          if (distance < bestDistance) {
-            bestDistance = distance;
-            bestTarget = targetId;
-            bestPath = path;
+      // Order based on preferredSequence if available, else greedy fallback
+      let optimizedOrder = [];
+      if (Array.isArray(market.preferredSequence) && market.preferredSequence.length > 0) {
+        const reqOrderMap = new Map();
+        market.preferredSequence.forEach((nId, idx) => {
+          if (!reqOrderMap.has(nId)) {
+            reqOrderMap.set(nId, idx);
           }
-        }
-        if (bestTarget === null) break;
-        for (let i = 1; i < bestPath.length; i++) {
-          const nodeId = bestPath[i];
-          if (remaining.has(nodeId)) {
-            greedyOrder.push(nodeId);
-            remaining.delete(nodeId);
+        });
+
+        optimizedOrder = Array.from(requiredSet).sort((a, b) => {
+          const posA = reqOrderMap.has(a) ? reqOrderMap.get(a) : Infinity;
+          const posB = reqOrderMap.has(b) ? reqOrderMap.get(b) : Infinity;
+          return posA - posB;
+        });
+      } else {
+        const remaining = new Set(requiredSet);
+        remaining.delete(originNodeId);
+        const greedyOrder = [];
+        let current = originNodeId;
+        let previous = previousNodeId;
+        while (remaining.size > 0) {
+          let bestTarget = null;
+          let bestPath = null;
+          let bestDistance = Infinity;
+          for (const targetId of remaining) {
+            const path = getLeg(current, targetId, previous);
+            if (!path) continue;
+            const distance = path.length - 1;
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              bestTarget = targetId;
+              bestPath = path;
+            }
           }
+          if (bestTarget === null) break;
+          for (let i = 1; i < bestPath.length; i++) {
+            const nodeId = bestPath[i];
+            if (remaining.has(nodeId)) {
+              greedyOrder.push(nodeId);
+              remaining.delete(nodeId);
+            }
+          }
+          if (bestPath.length > 1) previous = bestPath[bestPath.length - 2];
+          current = bestTarget;
         }
-        if (bestPath.length > 1) previous = bestPath[bestPath.length - 2];
-        current = bestTarget;
+        optimizedOrder = greedyOrder;
       }
 
-      let optimizedOrder = greedyOrder.slice();
       let bestRoute = buildContinuousRoute(optimizedOrder);
-      // 2-opt euristico, sempre rivalutato sul percorso continuo effettivo.
-      // Prima minimizza gli archi; a parità, minimizza le ripetizioni obbligatorie.
       for (let pass = 0; pass < 5; pass++) {
         let improved = false;
         for (let i = 0; i < optimizedOrder.length - 1; i++) {
@@ -1186,6 +1164,7 @@
       };
     }
 
+    // ==========================================
     // 3. UI RENDERING
     // ==========================================
     function renderAll() {
@@ -1757,8 +1736,6 @@
       const article = item.articleId ? state.articles.find(a => a.id === item.articleId) : null;
       const targetNodeId = article?.locations?.[marketId];
 
-      // Quando si spunta un articolo, memorizza il nodo appena lasciato:
-      // servirà a impedire il ritorno immediato nella successiva ricalcolazione.
       if (!item.checked && market && targetNodeId && market.nodes.some(n => n.id === targetNodeId)) {
         const route = computeMarketRoute(marketId);
         const path = bfsShortestPathWithNoBacktrack(
@@ -1854,6 +1831,26 @@
       }
 
       updateMarketNodeCoordinates(market);
+      if (!Array.isArray(market.preferredSequence)) market.preferredSequence = [];
+
+      let prefHtml = '';
+      if (market.preferredSequence.length === 0) {
+        prefHtml = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">Nessuna tappa preferita. Verrà usato l'ordine automatico.</div>`;
+      } else {
+        prefHtml = market.preferredSequence.map((nId, idx) => {
+          const nodeName = getMarketNodeLabel(market.id, nId);
+          return `
+            <div class="modal-picker-item" style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px;">
+              <span style="font-weight:700; color:var(--cyan); font-size:12px;">${idx + 1}. ${escapeHtml(nodeName)}</span>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <button class="btn btn-sm" onclick="movePreferredNode('${market.id}', ${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:0.3;"' : ''}>▲</button>
+                <button class="btn btn-sm" onclick="movePreferredNode('${market.id}', ${idx}, 1)" ${idx === market.preferredSequence.length - 1 ? 'disabled style="opacity:0.3;"' : ''}>▼</button>
+                <button class="btn btn-pink btn-sm" style="font-size:7px; padding:4px 8px;" onclick="removePreferredNode('${market.id}', ${idx})">×</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
 
       let html = `
         <div class="market-header" style="margin-bottom:14px;">
@@ -1870,6 +1867,20 @@
             <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
             <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
             <span><i class="legend-dot" style="background:var(--yellow)"></i>ISOLATO</span>
+          </div>
+        </div>
+
+        <!-- PREFERRED PATH SECTION -->
+        <div class="arcade-box highlight-cyan" style="margin-bottom:16px;">
+          <div class="section-label pixel-font" style="font-size:9px;">
+            <span>PERCORSO PREFERENZIALE GUIDATO</span>
+            <button class="btn btn-cyan btn-sm" onclick="openAddPreferredNodeModal('${market.id}')">+ AGGIUNGI TAPPA</button>
+          </div>
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:10px;">
+            Imposta l'ordine ideale di visita. L'app seguirà questa sequenza saltando i reparti non necessari.
+          </div>
+          <div class="modal-checklist" id="preferred-sequence-list" style="margin-bottom:0; max-height:200px;">
+            ${prefHtml}
           </div>
         </div>
 
@@ -1932,6 +1943,55 @@
 
       areaEl.innerHTML = html;
       renderBuilderSvg(document.getElementById('builder-graph-svg'), market);
+    }
+
+    function openAddPreferredNodeModal(marketId) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market) return;
+      const listEl = document.getElementById('picker-modal-list');
+      document.getElementById('picker-modal-title').textContent = "SELEZIONA TAPPA PERCORSO";
+
+      if (market.nodes.length === 0) {
+        listEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">${t('noRooms')}</div>`;
+      } else {
+        listEl.innerHTML = market.nodes.map(n => `
+          <div class="modal-picker-item" onclick="addPreferredNodeToMarket('${market.id}', '${n.id}')">
+            <div>
+              <div style="font-weight:700; color:var(--cyan); font-size:13px;">${escapeHtml(n.name)}</div>
+              ${n.desc ? `<div style="font-size:10px; color:var(--yellow);">${escapeHtml(n.desc)}</div>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+      document.getElementById('picker-modal').classList.add('active');
+    }
+
+    function addPreferredNodeToMarket(marketId, nodeId) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market) return;
+      if (!Array.isArray(market.preferredSequence)) market.preferredSequence = [];
+      market.preferredSequence.push(nodeId);
+      closePickerModal();
+      saveState();
+    }
+
+    function removePreferredNode(marketId, index) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market || !Array.isArray(market.preferredSequence)) return;
+      market.preferredSequence.splice(index, 1);
+      saveState();
+    }
+
+    function movePreferredNode(marketId, index, direction) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market || !Array.isArray(market.preferredSequence)) return;
+      const newIndex = index + direction;
+      if (newIndex < 0 || newIndex >= market.preferredSequence.length) return;
+
+      const temp = market.preferredSequence[index];
+      market.preferredSequence[index] = market.preferredSequence[newIndex];
+      market.preferredSequence[newIndex] = temp;
+      saveState();
     }
 
     function renderBuilderSvg(svgEl, market) {
@@ -2225,7 +2285,8 @@
         name,
         city,
         nodes: defaultNodes,
-        edges: defaultEdges
+        edges: defaultEdges,
+        preferredSequence: []
       });
 
       if (!state.activeRunMarketId) state.activeRunMarketId = newMarketId;
@@ -2278,6 +2339,9 @@
 
       market.nodes = market.nodes.filter(n => n.id !== nodeId);
       market.edges = market.edges.filter(([a, b]) => a !== nodeId && b !== nodeId);
+      if (Array.isArray(market.preferredSequence)) {
+        market.preferredSequence = market.preferredSequence.filter(id => id !== nodeId);
+      }
       state.articles.forEach(art => {
         if (art.locations && art.locations[marketId] === nodeId) {
           delete art.locations[marketId];
