@@ -204,7 +204,7 @@
       align-items: center;
     }
 
-    .node-card, .market-card {
+    .node-card {
       background: var(--bg-card);
       border: 1px solid var(--border-dim);
       padding: 12px;
@@ -213,10 +213,12 @@
     .node-header, .market-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      gap: 8px;
       margin-bottom: 8px;
     }
     .node-title, .market-title { font-weight: 700; color: var(--cyan); font-size: 13px; }
+    .market-city-tag { font-size: 11px; color: var(--yellow); margin-top: 3px; }
     .node-subtitle { font-size: 11px; color: var(--yellow); margin-bottom: 8px; }
     .edge-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .edge-tag {
@@ -356,8 +358,11 @@
         <div class="section-label pixel-font">
           <span>+ NUOVO SUPERMERCATO</span>
         </div>
-        <div class="input-row">
-          <input type="text" id="market-name-input" placeholder="Es. Conad Centro, Esselunga..." />
+        <div class="input-row" style="margin-bottom:6px;">
+          <input type="text" id="market-name-input" placeholder="Nome supermercato (es. Conad, Esselunga...)" />
+        </div>
+        <div class="input-row" style="margin-bottom:0;">
+          <input type="text" id="market-city-input" placeholder="Città / Luogo (es. Pordenone, Via Roma...)" />
           <button class="btn btn-pink" id="add-market-btn">CREA</button>
         </div>
       </div>
@@ -397,7 +402,7 @@
     // ==========================================
     // 1. STATE & STORAGE
     // ==========================================
-    const STORAGE_KEY = 'krillcart_v3_state';
+    const STORAGE_KEY = 'krillcart_v4_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -421,6 +426,10 @@
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
+    }
+
+    function formatMarketDisplay(market) {
+      return market.city ? `${market.name} — ${market.city}` : market.name;
     }
 
     // ==========================================
@@ -535,7 +544,7 @@
     function renderRunView() {
       const marketSelect = document.getElementById('active-market-select');
       marketSelect.innerHTML = state.markets.map(m => `
-        <option value="${m.id}" ${state.activeRunMarketId === m.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>
+        <option value="${m.id}" ${state.activeRunMarketId === m.id ? 'selected' : ''}>${escapeHtml(formatMarketDisplay(m))}</option>
       `).join('');
 
       if (!state.activeRunMarketId && state.markets.length > 0) {
@@ -561,10 +570,16 @@
         uncheckedItems.some(i => i.nodeId === nodeId)
       ) || null;
 
-      renderSvgMap(market, fullWalkPath, orderedTargetNodes, currentTargetId, uncheckedItems);
+      renderSvgMap(document.getElementById('graph-svg'), market, {
+        fullWalkPath,
+        orderedTargetNodes,
+        currentTargetId,
+        uncheckedItems,
+        builderMode: false
+      });
 
       if (marketItems.length === 0) {
-        container.innerHTML = `<div class="empty-state">Nessun articolo in lista per ${escapeHtml(market.name)}.</div>`;
+        container.innerHTML = `<div class="empty-state">Nessun articolo in lista per ${escapeHtml(formatMarketDisplay(market))}.</div>`;
         return;
       }
 
@@ -619,10 +634,19 @@
       container.innerHTML = html;
     }
 
-    function renderSvgMap(market, fullWalkPath, orderedTargetNodes, currentTargetId, uncheckedItems) {
-      const svg = document.getElementById('graph-svg');
+    function renderSvgMap(svgEl, market, opts = {}) {
+      if (!svgEl || !market) return;
+      const {
+        fullWalkPath = [],
+        orderedTargetNodes = [],
+        currentTargetId = null,
+        uncheckedItems = [],
+        builderMode = false
+      } = opts;
+
       let svgHtml = '';
 
+      // Background grid
       for (let x = 20; x < 400; x += 20) {
         svgHtml += `<line x1="${x}" y1="0" x2="${x}" y2="220" stroke="#0e1729" stroke-width="1"/>`;
       }
@@ -630,48 +654,74 @@
         svgHtml += `<line x1="0" y1="${y}" x2="400" y2="${y}" stroke="#0e1729" stroke-width="1"/>`;
       }
 
+      // Edges (in builder mode highlight all edges clearly in cyan)
       market.edges.forEach(([aId, bId]) => {
         const a = market.nodes.find(n => n.id === aId);
         const b = market.nodes.find(n => n.id === bId);
         if (a && b) {
-          svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#1e293b" stroke-width="2"/>`;
+          const edgeColor = builderMode ? '#22d3ee' : '#1e293b';
+          const edgeWidth = builderMode ? '2.5' : '2';
+          svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${edgeColor}" stroke-width="${edgeWidth}"/>`;
         }
       });
 
-      for (let i = 0; i < fullWalkPath.length - 1; i++) {
-        const a = market.nodes.find(n => n.id === fullWalkPath[i]);
-        const b = market.nodes.find(n => n.id === fullWalkPath[i + 1]);
-        if (a && b) {
-          svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#22d3ee" stroke-width="3" stroke-dasharray="5,3"/>`;
+      // Active path overlay in Run mode
+      if (!builderMode) {
+        for (let i = 0; i < fullWalkPath.length - 1; i++) {
+          const a = market.nodes.find(n => n.id === fullWalkPath[i]);
+          const b = market.nodes.find(n => n.id === fullWalkPath[i + 1]);
+          if (a && b) {
+            svgHtml += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#22d3ee" stroke-width="3" stroke-dasharray="5,3"/>`;
+          }
         }
       }
 
+      // Nodes
       market.nodes.forEach(node => {
-        const isCurrent = node.id === currentTargetId;
-        const isTarget = orderedTargetNodes.includes(node.id);
-        const hasRemainingItems = uncheckedItems.some(i => i.nodeId === node.id);
-
+        const isConnected = market.edges.some(([a, b]) => a === node.id || b === node.id);
         let fill = '#0f172a';
         let stroke = '#475569';
         let r = 7;
+        let labelColor = '#94a3b8';
 
-        if (isCurrent) {
-          fill = '#fb7185'; stroke = '#fff'; r = 10;
-        } else if (isTarget && hasRemainingItems) {
-          fill = '#22d3ee'; stroke = '#090e1a'; r = 8;
-        } else if (isTarget && !hasRemainingItems) {
-          fill = '#34d399'; stroke = '#090e1a'; r = 8;
-        }
+        if (builderMode) {
+          if (node.fixed === 'start' || node.fixed === 'end') {
+            fill = '#fb7185';
+            stroke = '#fff';
+            r = 8;
+            labelColor = '#fb7185';
+          } else if (isConnected) {
+            fill = '#22d3ee';
+            stroke = '#090e1a';
+            r = 8;
+            labelColor = '#22d3ee';
+          } else {
+            // Isolated node
+            fill = '#0f172a';
+            stroke = '#facc15';
+            r = 8;
+            labelColor = '#facc15';
+          }
+        } else {
+          const isCurrent = node.id === currentTargetId;
+          const isTarget = orderedTargetNodes.includes(node.id);
+          const hasRemainingItems = uncheckedItems.some(i => i.nodeId === node.id);
 
-        if (isCurrent) {
-          svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="16" fill="rgba(251,113,133,0.22)"/>`;
+          if (isCurrent) {
+            fill = '#fb7185'; stroke = '#fff'; r = 10; labelColor = '#fb7185';
+            svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="16" fill="rgba(251,113,133,0.22)"/>`;
+          } else if (isTarget && hasRemainingItems) {
+            fill = '#22d3ee'; stroke = '#090e1a'; r = 8;
+          } else if (isTarget && !hasRemainingItems) {
+            fill = '#34d399'; stroke = '#090e1a'; r = 8;
+          }
         }
 
         svgHtml += `<circle cx="${node.x}" cy="${node.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-        svgHtml += `<text x="${node.x}" y="${node.y - 12}" text-anchor="middle" fill="${isCurrent ? '#fb7185' : '#94a3b8'}" font-size="9" font-family="JetBrains Mono" font-weight="bold">${escapeHtml(node.name)}</text>`;
+        svgHtml += `<text x="${node.x}" y="${node.y - 12}" text-anchor="middle" fill="${labelColor}" font-size="9" font-family="JetBrains Mono" font-weight="bold">${escapeHtml(node.name)}</text>`;
       });
 
-      svg.innerHTML = svgHtml;
+      svgEl.innerHTML = svgHtml;
     }
 
     function switchRunMarket(marketId) {
@@ -689,7 +739,7 @@
     function renderListView() {
       const marketSelect = document.getElementById('item-market-select');
       marketSelect.innerHTML = state.markets.map(m => `
-        <option value="${m.id}">${escapeHtml(m.name)}</option>
+        <option value="${m.id}">${escapeHtml(formatMarketDisplay(m))}</option>
       `).join('');
 
       updateItemListNodes();
@@ -702,7 +752,7 @@
 
       listEl.innerHTML = state.items.map(item => {
         const market = state.markets.find(m => m.id === item.marketId);
-        const marketName = market ? market.name : 'Supermercato';
+        const marketName = market ? formatMarketDisplay(market) : 'Supermercato';
         const nodeLabel = getMarketNodeLabel(item.marketId, item.nodeId);
 
         return `
@@ -765,7 +815,7 @@
       saveState();
     });
 
-    // --- VIEW 3: BUILDER WITH CUSTOM NODES & DESC ---
+    // --- VIEW 3: BUILDER WITH LIVE GRAPH & CITY ---
     function renderBuilderView() {
       const builderSelect = document.getElementById('builder-market-select');
       if (state.markets.length === 0) {
@@ -776,7 +826,7 @@
 
       const prevSelected = builderSelect.value;
       builderSelect.innerHTML = state.markets.map(m => `
-        <option value="${m.id}">${escapeHtml(m.name)}</option>
+        <option value="${m.id}">${escapeHtml(formatMarketDisplay(m))}</option>
       `).join('');
 
       const currentMarketId = state.markets.some(m => m.id === prevSelected) ? prevSelected : state.markets[0].id;
@@ -787,11 +837,24 @@
 
       let html = `
         <div class="market-header" style="margin-bottom:14px;">
-          <span class="market-title" style="font-size:14px; color:var(--pink);">CONFIGURA: ${escapeHtml(market.name)}</span>
+          <div>
+            <div class="market-title" style="font-size:14px; color:var(--pink);">CONFIGURA: ${escapeHtml(market.name)}</div>
+            ${market.city ? `<div class="market-city-tag">📍 ${escapeHtml(market.city)}</div>` : ''}
+          </div>
           <button class="btn btn-pink btn-sm" onclick="deleteMarket('${market.id}')">ELIMINA</button>
         </div>
+
+        <div class="map-viewport">
+          <svg id="builder-graph-svg" viewBox="0 0 400 220"></svg>
+          <div class="map-legend">
+            <span><i class="legend-dot" style="background:var(--pink)"></i>INGRESSO/CASSE</span>
+            <span><i class="legend-dot" style="background:var(--cyan)"></i>COLLEGATO</span>
+            <span><i class="legend-dot" style="background:var(--yellow)"></i>ISOLATO</span>
+          </div>
+        </div>
+
         <div class="arcade-box" style="background:var(--bg-deep);">
-          <div class="section-label" style="font-size:8px;">+ AGGIUNGI CORSA O REPARTO SPECIALE</div>
+          <div class="section-label" style="font-size:8px;">+ AGGIUNGI CORSIA O REPARTO SPECIALE</div>
           <div class="input-row" style="margin-bottom:6px;">
             <input type="text" id="new-node-name-${market.id}" placeholder="Nome (es. Corsia 1, Ortofrutta, Salumeria)" />
           </div>
@@ -820,7 +883,7 @@
               ${node.desc ? `<div class="node-subtitle">Cartello: ${escapeHtml(node.desc)}</div>` : ''}
               <div style="font-size:10px; color:var(--text-muted);">Collegato a:</div>
               <div class="edge-tags">
-                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--text-muted); font-style:italic;">Nessun collegamento</span>` : ''}
+                ${connectedIds.length === 0 ? `<span style="font-size:10px; color:var(--yellow); font-style:italic;">Nodo isolato (nessun collegamento)</span>` : ''}
                 ${connectedIds.map(targetId => `
                   <span class="edge-tag">
                     ${escapeHtml(getMarketNodeLabel(market.id, targetId).split(' [')[0])}
@@ -837,6 +900,7 @@
       }
 
       document.getElementById('market-builder-area').innerHTML = html;
+      renderSvgMap(document.getElementById('builder-graph-svg'), market, { builderMode: true });
     }
 
     // ==========================================
@@ -886,10 +950,8 @@
       const market = state.markets.find(m => m.id === marketId);
       if (!market) return;
 
-      // Rimuovi tutti i collegamenti esistenti per questo nodo
       market.edges = market.edges.filter(([a, b]) => a !== sourceNodeId && b !== sourceNodeId);
 
-      // Leggi le checkbox spuntate nel modale
       const checkboxes = document.querySelectorAll('#modal-checklist-area input[type="checkbox"]');
       checkboxes.forEach(cb => {
         if (cb.checked) {
@@ -905,26 +967,37 @@
     // 5. MARKET & NODE ACTIONS
     // ==========================================
     document.getElementById('add-market-btn').addEventListener('click', () => {
-      const input = document.getElementById('market-name-input');
-      const name = input.value.trim();
+      const nameInput = document.getElementById('market-name-input');
+      const cityInput = document.getElementById('market-city-input');
+      const name = nameInput.value.trim();
+      const city = cityInput.value.trim();
       if (!name) return;
 
       const newMarketId = 'market_' + Date.now();
       const defaultNodes = [
-        { id: 'node_start_' + Date.now(), name: 'Ingresso', desc: 'Porta principale', x: 50, y: 180, fixed: 'start' },
-        { id: 'node_end_' + Date.now(), name: 'Casse', desc: 'Uscita / Pagamento', x: 320, y: 180, fixed: 'end' }
+        { id: 'node_start_' + Date.now(), name: 'Ingresso', desc: 'Porta principale', x: 50, y: 185, fixed: 'start' },
+        { id: 'node_end_' + (Date.now() + 1), name: 'Casse', desc: 'Uscita / Pagamento', x: 340, y: 185, fixed: 'end' }
       ];
 
       state.markets.push({
         id: newMarketId,
         name,
+        city,
         nodes: defaultNodes,
-        edges: [[defaultNodes[0].id, defaultNodes[1].id]]
+        edges: []
       });
 
       if (!state.activeRunMarketId) state.activeRunMarketId = newMarketId;
-      input.value = '';
+      nameInput.value = '';
+      cityInput.value = '';
       saveState();
+
+      // Seleziona automaticamente il nuovo supermercato nel builder
+      const builderSelect = document.getElementById('builder-market-select');
+      if (builderSelect) {
+        builderSelect.value = newMarketId;
+        renderBuilderView();
+      }
     });
 
     function deleteMarket(marketId) {
@@ -947,19 +1020,24 @@
       const market = state.markets.find(m => m.id === marketId);
       if (!market) return;
 
-      const count = market.nodes.length;
+      // Posizionamento ordinato a griglia così i nodi non si sovrappongono mai
+      const customCount = market.nodes.filter(n => !n.fixed).length;
+      const cols = 4;
+      const col = customCount % cols;
+      const row = Math.floor(customCount / cols);
+      const x = 65 + col * 90;
+      const y = 45 + (row * 50) % 115;
+
       const newNode = {
         id: 'node_' + Date.now(),
         name,
         desc,
-        x: 60 + ((count * 73) % 280),
-        y: 45 + ((count * 47) % 120)
+        x,
+        y
       };
 
+      // Aggiunge il nodo isolato: i collegamenti si tracciano dal modale
       market.nodes.push(newNode);
-      if (market.nodes.length > 1) {
-        market.edges.push([market.nodes[0].id, newNode.id]);
-      }
       saveState();
     }
 
