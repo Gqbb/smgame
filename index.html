@@ -773,7 +773,7 @@
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v32_state';
+    const STORAGE_KEY = 'krillcart_v33_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -797,7 +797,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v31_state') || localStorage.getItem('krillcart_v30_state') || localStorage.getItem('krillcart_v29_state');
+          raw = localStorage.getItem('krillcart_v32_state') || localStorage.getItem('krillcart_v31_state') || localStorage.getItem('krillcart_v30_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -868,9 +868,9 @@
       saveState();
     }
 
-    // ==========================================
-    // 2. CHRONOLOGICAL ROUTING ENGINE (v32)
-    // ==========================================
+    // =========================================================
+    // 2. NO-BACKTRACK SERPENTINE ROUTING ENGINE (v33)
+    // =========================================================
     function getMarketAdjacency(market) {
       const adj = {};
       market.nodes.forEach(n => adj[n.id] = []);
@@ -906,19 +906,28 @@
       });
     }
 
-    function bfsShortestPath(startId, endId, adj) {
+    // Zero Backtracking BFS: prevents turning back onto the immediate previous node
+    function bfsShortestPathWithNoBacktrack(startId, endId, prevNodeId, adj) {
       if (startId === endId) return [startId];
-      const queue = [[startId]];
+      const queue = [{ path: [startId], prev: prevNodeId }];
       const visited = new Set([startId]);
 
       while (queue.length > 0) {
-        const path = queue.shift();
+        const { path, prev } = queue.shift();
         const curr = path[path.length - 1];
+
+        if (curr === endId) return path;
+
         for (const neighbor of (adj[curr] || [])) {
-          if (neighbor === endId) return [...path, neighbor];
+          // Absolute rule: Never backtrack on the immediate previous node (no U-turn)
+          if (neighbor === prev && path.length > 1) continue;
+
           if (!visited.has(neighbor)) {
             visited.add(neighbor);
-            queue.push([...path, neighbor]);
+            queue.push({
+              path: [...path, neighbor],
+              prev: curr
+            });
           }
         }
       }
@@ -935,7 +944,6 @@
       const startNode = market.nodes.find(n => n.fixed === 'start');
       const startNodeId = startNode ? startNode.id : (market.nodes[0] ? market.nodes[0].id : null);
 
-      // 1. Gather all remaining unchecked targets
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const targetNodeIdsSet = new Set();
       uncheckedSpesa.forEach(s => {
@@ -951,12 +959,13 @@
         return { orderedTargetNodes: [], originNodeId: startNodeId };
       }
 
-      // 2. Determine precise current position: location of the ABSOLUTE LAST checked item chronologically
       const checkedSpesa = state.spesaList
         .filter(s => s.checked && s.checkedAt)
         .sort((a, b) => b.checkedAt - a.checkedAt);
 
       let originNodeId = null;
+      let prevNodeId = null;
+
       if (checkedSpesa.length > 0) {
         const lastChecked = checkedSpesa[0];
         if (lastChecked.articleId) {
@@ -965,31 +974,43 @@
             originNodeId = art.locations[marketId];
           }
         }
+        if (checkedSpesa.length > 1) {
+          const prevChecked = checkedSpesa[1];
+          if (prevChecked.articleId) {
+            const artPrev = state.articles.find(a => a.id === prevChecked.articleId);
+            if (artPrev && artPrev.locations && artPrev.locations[marketId]) {
+              prevNodeId = artPrev.locations[marketId];
+            }
+          }
+        }
       }
 
       if (!originNodeId) {
         originNodeId = startNodeId;
       }
 
-      // 3. Compute shortest path ordering from originNodeId to remaining targets
       const orderedTargetNodes = [];
       let currentLoc = originNodeId;
+      let currentPrev = prevNodeId;
 
       while (targetNodeIdsSet.size > 0) {
         let nearestTarget = null;
         let shortestPathLen = Infinity;
+        let bestPath = null;
 
         targetNodeIdsSet.forEach(targetId => {
-          const path = bfsShortestPath(currentLoc, targetId, adj);
+          const path = bfsShortestPathWithNoBacktrack(currentLoc, targetId, currentPrev, adj);
           if (path.length < shortestPathLen) {
             shortestPathLen = path.length;
             nearestTarget = targetId;
+            bestPath = path;
           }
         });
 
-        if (nearestTarget) {
+        if (nearestTarget && bestPath) {
           orderedTargetNodes.push(nearestTarget);
           targetNodeIdsSet.delete(nearestTarget);
+          currentPrev = bestPath.length > 1 ? bestPath[bestPath.length - 2] : currentLoc;
           currentLoc = nearestTarget;
         } else {
           break;
@@ -1078,7 +1099,7 @@
       let routePathIds = [];
       if (originNodeId && currentTargetId) {
         const adj = getMarketAdjacency(market);
-        routePathIds = bfsShortestPath(originNodeId, currentTargetId, adj);
+        routePathIds = bfsShortestPathWithNoBacktrack(originNodeId, currentTargetId, null, adj);
       } else if (currentTargetId) {
         routePathIds = [currentTargetId];
       }
