@@ -487,7 +487,7 @@
             <button class="btn btn-pink" onclick="createCatalogArticle()" id="btn-create-art">CREA</button>
           </div>
           <div style="font-size:10px; color:var(--text-muted); margin-top:6px;" id="lbl-cat-hint">
-            Clicca su un articolo nella lista sotto per assegnare le posizioni in ogni supermercato.
+            Clicca su un articolo nella lista sotto per modificarlo, eliminarlo o vedere le posizioni assegnate.
           </div>
         </div>
 
@@ -601,12 +601,25 @@
     </div>
   </div>
 
+  <!-- ARTICLE DETAILS / EDIT / DELETE MODAL -->
   <div class="modal-overlay" id="article-modal">
     <div class="modal-box">
-      <div class="modal-title pixel-font" id="article-modal-title">CONFIGURA POSIZIONI ARTICOLO</div>
-      <div id="article-modal-body" style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;"></div>
+      <div class="modal-title pixel-font" id="article-modal-title">DETTAGLI ARTICOLO</div>
+      
+      <div style="margin-bottom: 14px;">
+        <label style="font-size:9px; color:var(--cyan); display:block; margin-bottom:4px;" id="art-modal-lbl-name">NOME ARTICOLO</label>
+        <div class="input-row" style="margin-bottom:0;">
+          <input type="text" id="edit-article-name-input" />
+          <button class="btn btn-green btn-sm" onclick="saveArticleNameEdit()" id="art-modal-btn-save">SALVA</button>
+        </div>
+      </div>
+
+      <div style="font-size:9px; color:var(--cyan); margin-bottom:6px;" class="pixel-font" id="art-modal-lbl-locs">POSIZIONI ASSEGNATE:</div>
+      <div id="article-modal-body" class="modal-checklist" style="max-height: 200px; margin-bottom: 16px;"></div>
+      
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeArticleModal()" id="art-modal-close">CHIUDI</button>
+        <button class="btn btn-pink" style="flex:1;" onclick="deleteCatalogArticle()" id="art-modal-btn-delete">ELIMINA</button>
+        <button class="btn" style="flex:1;" onclick="closeArticleModal()" id="art-modal-close">CHIUDI</button>
       </div>
     </div>
   </div>
@@ -708,7 +721,7 @@
         addCat: "+ NUOVO ARTICOLO (CATALOGO)",
         catPlaceholder: "Nome articolo",
         btnCreate: "CREA",
-        catHint: "Clicca su un articolo nella lista sotto per assegnare le posizioni in ogni supermercato.",
+        catHint: "Clicca su un articolo nella lista sotto per modificarlo, eliminarlo o vedere le posizioni assegnate.",
         allArts: "TUTTI GLI ARTICOLI IN CATALOGO",
         newMarket: "+ NUOVO SUPERMERCATO",
         marketNamePlaceholder: "Nome",
@@ -726,7 +739,7 @@
         editNodeDesc: "CARTELLO / CATEGORIE",
         connectTitle: "COLLEGA REPARTO",
         modalCancel: "ANNULLA",
-        modalSave: "SALVA LINK",
+        modalSave: "SALVA",
         modalClose: "CHIUDI",
         setTitle: "IMPOSTAZIONI & DATI",
         setLang: "LINGUA / LANGUAGE",
@@ -747,8 +760,10 @@
         isolatedNode: "Nodo isolato (nessun collegamento)",
         linksBtn: "+ COLLEGAMENTI",
         deleteBtn: "ELIMINA",
-        configArt: "CONFIGURA POSIZIONI ARTICOLO",
-        unassignedOpt: "-- Non assegnato --",
+        artModalTitle: "DETTAGLI ARTICOLO",
+        artModalNameLbl: "NOME ARTICOLO",
+        artModalLocsLbl: "POSIZIONI ASSEGNATE:",
+        unassignedOpt: "Non assegnato",
         selectMarketPrompt: "SELEZIONA SUPERMERCATO",
         noMarketsAvailable: "Nessun supermercato disponibile",
         noArticlesAvailable: "Nessun articolo nel catalogo",
@@ -802,7 +817,7 @@
         addCat: "+ NEW ITEM (CATALOG)",
         catPlaceholder: "Item name",
         btnCreate: "CREATE",
-        catHint: "Click any item below to assign positions per supermarket.",
+        catHint: "Click any item below to edit its name, delete it, or view assigned aisles.",
         allArts: "ALL CATALOG ITEMS",
         newMarket: "+ NEW SUPERMARKET",
         marketNamePlaceholder: "Name",
@@ -820,7 +835,7 @@
         editNodeDesc: "SIGN / CATEGORIES",
         connectTitle: "CONNECT SECTION",
         modalCancel: "CANCEL",
-        modalSave: "SAVE LINKS",
+        modalSave: "SAVE",
         modalClose: "CLOSE",
         setTitle: "SETTINGS & DATA",
         setLang: "LANGUAGE / LINGUA",
@@ -841,8 +856,10 @@
         isolatedNode: "Isolated node (no links)",
         linksBtn: "+ LINKS",
         deleteBtn: "DELETE",
-        configArt: "CONFIGURE ITEM POSITIONS",
-        unassignedOpt: "-- Unassigned --",
+        artModalTitle: "ITEM DETAILS",
+        artModalNameLbl: "ITEM NAME",
+        artModalLocsLbl: "ASSIGNED LOCATIONS:",
+        unassignedOpt: "Unassigned",
         selectMarketPrompt: "SELECT SUPERMARKET",
         noMarketsAvailable: "No supermarkets available",
         noArticlesAvailable: "No items in catalog",
@@ -880,7 +897,7 @@
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v38_state';
+    const STORAGE_KEY = 'krillcart_v39_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -905,7 +922,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v37_state') || localStorage.getItem('krillcart_v36_state') || localStorage.getItem('krillcart_v35_state');
+          raw = localStorage.getItem('krillcart_v38_state') || localStorage.getItem('krillcart_v37_state') || localStorage.getItem('krillcart_v36_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -973,6 +990,10 @@
       document.getElementById('edit-node-lbl-desc').textContent = t('editNodeDesc');
       document.getElementById('edit-node-btn-cancel').textContent = t('modalCancel');
       document.getElementById('edit-node-btn-save').textContent = t('modalSave');
+      document.getElementById('art-modal-lbl-name').textContent = t('artModalNameLbl');
+      document.getElementById('art-modal-btn-save').textContent = t('modalSave');
+      document.getElementById('art-modal-lbl-locs').textContent = t('artModalLocsLbl');
+      document.getElementById('art-modal-btn-delete').textContent = t('deleteBtn');
       document.getElementById('art-modal-close').textContent = t('modalClose');
       document.getElementById('picker-btn-close').textContent = t('modalClose');
       document.getElementById('sort-modal-title').textContent = t('sortModalTitle');
@@ -1693,7 +1714,6 @@
 
       const checkboxes = document.querySelectorAll('input[data-batch-art="true"]:checked');
       if (checkboxes.length === 0) {
-        closeBatchAssignModal();
         return;
       }
 
@@ -1706,8 +1726,8 @@
         }
       });
 
-      closeBatchAssignModal();
       saveState();
+      updateBatchAssignUI();
     }
 
     function openCatalogPickerModal() {
@@ -1791,21 +1811,23 @@
       const art = state.articles.find(a => a.id === articleId);
       if (!art) return;
 
-      document.getElementById('article-modal-title').textContent = `${t('configArt')}: ${art.name}`;
+      document.getElementById('article-modal-title').textContent = t('artModalTitle');
+      document.getElementById('edit-article-name-input').value = art.name;
 
       const bodyEl = document.getElementById('article-modal-body');
       if (state.markets.length === 0) {
-        bodyEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center;">${t('emptyMarkets')}</div>`;
+        bodyEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">${t('emptyMarkets')}</div>`;
       } else {
         bodyEl.innerHTML = state.markets.map(m => {
           const currentLocId = art.locations && art.locations[m.id] ? art.locations[m.id] : '';
+          const node = currentLocId ? m.nodes.find(n => n.id === currentLocId) : null;
+          const locLabel = node ? `${node.name}${node.desc ? ' (' + node.desc + ')' : ''}` : t('unassignedOpt');
+          const locColor = node ? 'var(--green)' : 'var(--text-muted)';
+          
           return `
-            <div style="background:var(--bg-deep); padding:10px; border:1px solid var(--border-dim); display:flex; flex-direction:column; gap:6px;">
+            <div style="background:var(--bg-card); padding:10px; border:1px solid var(--border-dim); display:flex; flex-direction:column; gap:4px;">
               <span style="font-size:11px; color:var(--cyan); font-weight:700;">${escapeHtml(formatMarketDisplay(m))}</span>
-              <select style="padding:6px; font-size:11px;" onchange="updateArticleLocationModal('${art.id}', '${m.id}', this.value)">
-                <option value="">${t('unassignedOpt')}</option>
-                ${m.nodes.map(n => `<option value="${n.id}" ${currentLocId === n.id ? 'selected' : ''}>${escapeHtml(n.name)} (${escapeHtml(n.desc || 'Reparto')})</option>`).join('')}
-              </select>
+              <span style="font-size:12px; color:${locColor}; font-weight:600;">➔ ${escapeHtml(locLabel)}</span>
             </div>
           `;
         }).join('');
@@ -1814,21 +1836,41 @@
       document.getElementById('article-modal').classList.add('active');
     }
 
+    function saveArticleNameEdit() {
+      if (!currentEditingArticleId) return;
+      const art = state.articles.find(a => a.id === currentEditingArticleId);
+      if (!art) return;
+
+      const newName = document.getElementById('edit-article-name-input').value.trim();
+      if (!newName) return;
+
+      art.name = newName;
+      state.spesaList.forEach(s => {
+        if (s.articleId === art.id) {
+          s.name = newName;
+        }
+      });
+
+      saveState();
+      openArticleModal(art.id);
+    }
+
+    function deleteCatalogArticle() {
+      if (!currentEditingArticleId) return;
+      const artId = currentEditingArticleId;
+      state.articles = state.articles.filter(a => a.id !== artId);
+      state.spesaList.forEach(s => {
+        if (s.articleId === artId) {
+          s.articleId = null;
+        }
+      });
+      closeArticleModal();
+      saveState();
+    }
+
     function closeArticleModal() {
       document.getElementById('article-modal').classList.remove('active');
       currentEditingArticleId = null;
-    }
-
-    function updateArticleLocationModal(articleId, marketId, nodeId) {
-      const art = state.articles.find(a => a.id === articleId);
-      if (!art) return;
-      if (!art.locations) art.locations = {};
-      if (nodeId) {
-        art.locations[marketId] = nodeId;
-      } else {
-        delete art.locations[marketId];
-      }
-      saveState();
     }
 
     function toggleSpesaItem(id) {
@@ -2434,6 +2476,13 @@
 
       market.nodes.push(newNode);
       updateMarketNodeCoordinates(market);
+      saveState();
+    }
+
+    function removeMarketEdge(marketId, nodeA, nodeB) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market) return;
+      market.edges = market.edges.filter(([a, b]) => !((a === nodeA && b === nodeB) || (a === nodeB && b === nodeA)));
       saveState();
     }
 
