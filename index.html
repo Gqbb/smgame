@@ -231,7 +231,7 @@
       border: 2px solid var(--cyan);
       box-shadow: 0 0 15px rgba(34, 211, 238, 0.15);
       padding: 16px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -239,6 +239,15 @@
     }
     .route-dir-title { font-size: 9px; color: var(--cyan); margin-bottom: 6px; }
     .route-dir-path { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.5; word-break: break-word; }
+
+    .run-action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
 
     .item-list { display: flex; flex-direction: column; gap: 8px; }
     .item-card, .catalog-item-card, .market-card-item {
@@ -254,6 +263,7 @@
     .market-card-item { margin-bottom: 10px; flex-direction: column; align-items: flex-start; gap: 8px; }
     
     .item-card.current-aisle { border-left: 4px solid var(--pink); }
+    .item-card.skipped-aisle { border-left: 4px solid var(--yellow); }
     .item-card.checked { opacity: 0.42; border-color: var(--border-dim); background: var(--bg-deep); }
     .item-card.checked .item-name { text-decoration: line-through; color: var(--text-muted); }
     .item-info { display: flex; flex-direction: column; gap: 4px; }
@@ -492,7 +502,7 @@
             <button class="btn btn-pink" onclick="createCatalogArticle()" id="btn-create-art">CREA</button>
           </div>
           <div style="font-size:10px; color:var(--text-muted); margin-top:6px;" id="lbl-cat-hint">
-            Clicca su un articolo nella lista sotto per modificarlo, eliminarlo o vedere le posizioni assegnate.
+            Clicca su un articolo nella lista sotto per modificarlo, riassegnare le corsie o eliminarlo.
           </div>
         </div>
 
@@ -501,6 +511,9 @@
         <div class="arcade-box">
           <div class="section-label pixel-font">
             <span id="lbl-all-arts">TUTTI GLI ARTICOLI IN CATALOGO</span>
+          </div>
+          <div style="margin-bottom:12px;">
+            <input type="text" id="catalog-list-search-input" placeholder="Cerca articolo..." oninput="renderListView()" />
           </div>
           <div class="item-list" id="catalog-articles-container"></div>
         </div>
@@ -623,7 +636,7 @@
     </div>
   </div>
 
-  <!-- ARTICLE DETAILS / EDIT / DELETE MODAL -->
+  <!-- ARTICLE DETAILS / EDIT / REASSIGN / DELETE MODAL -->
   <div class="modal-overlay" id="article-modal">
     <div class="modal-box">
       <div class="modal-title pixel-font" id="article-modal-title">DETTAGLI ARTICOLO</div>
@@ -636,8 +649,8 @@
         </div>
       </div>
 
-      <div style="font-size:9px; color:var(--cyan); margin-bottom:6px;" class="pixel-font" id="art-modal-lbl-locs">POSIZIONI ASSEGNATE:</div>
-      <div id="article-modal-body" class="modal-checklist" style="max-height: 200px; margin-bottom: 16px;"></div>
+      <div style="font-size:9px; color:var(--cyan); margin-bottom:6px;" class="pixel-font" id="art-modal-lbl-locs">POSIZIONI ASSEGNATE (RIASSEGNAZIONE RAPIDA):</div>
+      <div id="article-modal-body" class="modal-checklist" style="max-height: 240px; margin-bottom: 16px;"></div>
       
       <div style="display:flex; gap:8px;">
         <button class="btn btn-pink" style="flex:1;" onclick="deleteCatalogArticle()" id="art-modal-btn-delete">ELIMINA</button>
@@ -743,7 +756,7 @@
         addCat: "+ NUOVO ARTICOLO (CATALOGO)",
         catPlaceholder: "Nome articolo",
         btnCreate: "CREA",
-        catHint: "Clicca su un articolo nella lista sotto per modificarlo, eliminarlo o vedere le posizioni assegnate.",
+        catHint: "Clicca su un articolo nella lista sotto per modificarlo, riassegnare le corsie o eliminarlo.",
         allArts: "TUTTI GLI ARTICOLI IN CATALOGO",
         newMarket: "+ NUOVO SUPERMERCATO",
         marketNamePlaceholder: "Nome",
@@ -776,6 +789,9 @@
         newRun: "NUOVA SPESA",
         nextStop: "PROSSIMA TAPPA",
         routeDirLabel: "PERCORSO CONSIGLIATO:",
+        skipAisleBtn: "SALTA CORSIA",
+        resetSkippedBtn: "RIPRISTINA SALTATE",
+        skippedBadge: "SALTATA",
         unassignedWarn: "⚠ Articolo non associato ad alcun reparto in questo supermercato",
         emptyList: "La lista della spesa è vuota. Aggiungi articoli sopra.",
         emptyCat: "Nessun articolo nel catalogo. Creane uno sopra.",
@@ -786,7 +802,7 @@
         deleteBtn: "ELIMINA",
         artModalTitle: "DETTAGLI ARTICOLO",
         artModalNameLbl: "NOME ARTICOLO",
-        artModalLocsLbl: "POSIZIONI ASSEGNATE:",
+        artModalLocsLbl: "POSIZIONI ASSEGNATE (RIASSEGNAZIONE):",
         unassignedOpt: "Non assegnato",
         selectMarketPrompt: "SELEZIONA SUPERMERCATO",
         noMarketsAvailable: "Nessun supermercato disponibile",
@@ -847,7 +863,7 @@
         addCat: "+ NEW ITEM (CATALOG)",
         catPlaceholder: "Item name",
         btnCreate: "CREATE",
-        catHint: "Click any item below to edit its name, delete it, or view assigned aisles.",
+        catHint: "Click any item below to edit its name, reassign aisles, or delete it.",
         allArts: "ALL CATALOG ITEMS",
         newMarket: "+ NEW SUPERMARKET",
         marketNamePlaceholder: "Name",
@@ -880,6 +896,9 @@
         newRun: "NEW SHOPPING",
         nextStop: "NEXT STOP",
         routeDirLabel: "RECOMMENDED ROUTE:",
+        skipAisleBtn: "SKIP AISLE",
+        resetSkippedBtn: "RESET SKIPPED",
+        skippedBadge: "SKIPPED",
         unassignedWarn: "⚠ Item not assigned to any aisle in this supermarket",
         emptyList: "Shopping list is empty. Add items above.",
         emptyCat: "No items in catalog. Create one above.",
@@ -890,7 +909,7 @@
         deleteBtn: "DELETE",
         artModalTitle: "ITEM DETAILS",
         artModalNameLbl: "ITEM NAME",
-        artModalLocsLbl: "ASSIGNED LOCATIONS:",
+        artModalLocsLbl: "ASSIGNED LOCATIONS (REASSIGN):",
         unassignedOpt: "Unassigned",
         selectMarketPrompt: "SELECT SUPERMARKET",
         noMarketsAvailable: "No supermarkets available",
@@ -935,7 +954,7 @@
       }
     };
 
-    const STORAGE_KEY = 'krillcart_v39_state';
+    const STORAGE_KEY = 'krillcart_v40_state';
 
     const DEFAULT_STATE = {
       markets: [],
@@ -944,6 +963,7 @@
       activeRunMarketId: null,
       activeEditorMarketId: null,
       routeProgressByMarket: {},
+      skippedNodesByMarket: {},
       language: 'it'
     };
 
@@ -961,7 +981,7 @@
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem('krillcart_v38_state') || localStorage.getItem('krillcart_v37_state') || localStorage.getItem('krillcart_v36_state');
+          raw = localStorage.getItem('krillcart_v39_state') || localStorage.getItem('krillcart_v38_state') || localStorage.getItem('krillcart_v37_state') || localStorage.getItem('krillcart_v36_state');
         }
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -977,6 +997,7 @@
             activeRunMarketId: parsed.activeRunMarketId || null,
             activeEditorMarketId: null,
             routeProgressByMarket: parsed.routeProgressByMarket || {},
+            skippedNodesByMarket: parsed.skippedNodesByMarket || {},
             language: parsed.language || 'it'
           };
         }
@@ -1016,6 +1037,7 @@
       document.getElementById('btn-create-art').textContent = t('btnCreate');
       document.getElementById('lbl-cat-hint').textContent = t('catHint');
       document.getElementById('lbl-all-arts').textContent = t('allArts');
+      document.getElementById('catalog-list-search-input').placeholder = t('searchArticlePlaceholder');
       document.getElementById('lbl-new-market').textContent = t('newMarket');
       document.getElementById('market-name-input').placeholder = t('marketNamePlaceholder');
       document.getElementById('market-city-input').placeholder = t('marketCityPlaceholder');
@@ -1069,8 +1091,16 @@
     }
 
     // =========================================================
-    // 2. ROUTING ENGINE WITH PREFERRED SEQUENCE & NO-U-TURN
+    // 2. ROUTING ENGINE WITH PREFERRED SEQUENCE, SKIPPED AISLES & NO-U-TURN
     // =========================================================
+    function getSkippedNodesForMarket(marketId, validNodeIds) {
+      if (!state.skippedNodesByMarket) state.skippedNodesByMarket = {};
+      const raw = Array.isArray(state.skippedNodesByMarket[marketId])
+        ? state.skippedNodesByMarket[marketId]
+        : [];
+      return raw.filter((id, idx) => validNodeIds.has(id) && raw.indexOf(id) === idx);
+    }
+
     function getMarketAdjacency(market) {
       const adj = {};
       market.nodes.forEach(n => adj[n.id] = []);
@@ -1162,7 +1192,7 @@
     function computeMarketRoute(marketId) {
       const market = state.markets.find(m => m.id === marketId);
       if (!market || !Array.isArray(market.nodes) || market.nodes.length === 0) {
-        return { orderedTargetNodes: [], originNodeId: null, previousNodeId: null };
+        return { orderedTargetNodes: [], skippedTargetNodes: [], originNodeId: null, previousNodeId: null };
       }
 
       updateMarketNodeCoordinates(market);
@@ -1181,8 +1211,12 @@
         if (nodeId && validNodeIds.has(nodeId)) requiredSet.add(nodeId);
       }
       if (requiredSet.size === 0) {
-        return { orderedTargetNodes: [], originNodeId: startNodeId, previousNodeId: null };
+        return { orderedTargetNodes: [], skippedTargetNodes: [], originNodeId: startNodeId, previousNodeId: null };
       }
+
+      const skippedOrdered = getSkippedNodesForMarket(marketId, validNodeIds).filter(id => requiredSet.has(id));
+      const skippedSet = new Set(skippedOrdered);
+      const activeRequiredSet = new Set([...requiredSet].filter(id => !skippedSet.has(id)));
 
       const checkedSpesa = state.spesaList
         .filter(item => item.checked && item.checkedAt)
@@ -1215,7 +1249,7 @@
         return legCache.get(key);
       }
 
-      function buildContinuousRoute(order) {
+      function buildContinuousRoute(activeOrder, deferredOrder) {
         let current = originNodeId;
         let previous = previousNodeId;
         let distance = 0;
@@ -1223,15 +1257,16 @@
         const seenRequired = new Set();
         const orderedTargets = [];
         const fullPath = [originNodeId];
-        if (requiredSet.has(originNodeId)) {
+        if (activeRequiredSet.has(originNodeId)) {
           seenRequired.add(originNodeId);
           orderedTargets.push(originNodeId);
         }
 
-        const destinations = order.slice();
+        const destinations = activeOrder.slice();
         const routeEnd = endNodeId && endNodeId !== originNodeId && !requiredSet.has(endNodeId)
           ? endNodeId : null;
         if (routeEnd) destinations.push(routeEnd);
+        destinations.push(...deferredOrder);
 
         for (const destination of destinations) {
           if (requiredSet.has(destination) && seenRequired.has(destination)) continue;
@@ -1265,13 +1300,13 @@
           }
         });
 
-        optimizedOrder = Array.from(requiredSet).sort((a, b) => {
+        optimizedOrder = Array.from(activeRequiredSet).sort((a, b) => {
           const posA = reqOrderMap.has(a) ? reqOrderMap.get(a) : Infinity;
           const posB = reqOrderMap.has(b) ? reqOrderMap.get(b) : Infinity;
           return posA - posB;
         });
       } else {
-        const remaining = new Set(requiredSet);
+        const remaining = new Set(activeRequiredSet);
         remaining.delete(originNodeId);
         const greedyOrder = [];
         let current = originNodeId;
@@ -1304,7 +1339,7 @@
         optimizedOrder = greedyOrder;
       }
 
-      let bestRoute = buildContinuousRoute(optimizedOrder);
+      let bestRoute = buildContinuousRoute(optimizedOrder, skippedOrdered);
       for (let pass = 0; pass < 5; pass++) {
         let improved = false;
         for (let i = 0; i < optimizedOrder.length - 1; i++) {
@@ -1312,7 +1347,7 @@
             const candidate = optimizedOrder.slice();
             const reversed = candidate.slice(i, j + 1).reverse();
             candidate.splice(i, reversed.length, ...reversed);
-            const score = buildContinuousRoute(candidate);
+            const score = buildContinuousRoute(candidate, skippedOrdered);
             const isBetter = score.distance < bestRoute.distance ||
               (score.distance === bestRoute.distance && score.repeats < bestRoute.repeats);
             if (isBetter) {
@@ -1329,11 +1364,30 @@
       const unreachableTargetNodeIds = [...requiredSet].filter(id => !visited.has(id));
       return {
         orderedTargetNodes: bestRoute.orderedTargets,
+        skippedTargetNodes: skippedOrdered,
         originNodeId,
         previousNodeId,
         unreachableTargetNodeIds,
         plannedPathNodeIds: bestRoute.fullPath
       };
+    }
+
+    function skipCurrentAisle(marketId, nodeId) {
+      if (!marketId || !nodeId) return;
+      if (!state.skippedNodesByMarket) state.skippedNodesByMarket = {};
+      const currentList = Array.isArray(state.skippedNodesByMarket[marketId])
+        ? [...state.skippedNodesByMarket[marketId]]
+        : [];
+      const filtered = currentList.filter(id => id !== nodeId);
+      filtered.push(nodeId);
+      state.skippedNodesByMarket[marketId] = filtered;
+      saveState();
+    }
+
+    function resetSkippedAisles(marketId) {
+      if (!marketId || !state.skippedNodesByMarket) return;
+      delete state.skippedNodesByMarket[marketId];
+      saveState();
     }
 
     // ==========================================
@@ -1381,11 +1435,13 @@
       const market = activeMarket;
       if (!market) return;
 
-      const { orderedTargetNodes, originNodeId, previousNodeId } = computeMarketRoute(market.id);
+      const { orderedTargetNodes, skippedTargetNodes, originNodeId, previousNodeId } = computeMarketRoute(market.id);
+      const skippedSet = new Set(skippedTargetNodes || []);
       const uncheckedSpesa = state.spesaList.filter(s => !s.checked);
       const checkedSpesa = state.spesaList.filter(s => s.checked);
 
       const currentTargetId = orderedTargetNodes.length > 0 ? orderedTargetNodes[0] : null;
+      const canSkipCurrent = Boolean(currentTargetId && !skippedSet.has(currentTargetId));
 
       if (state.spesaList.length === 0) {
         container.innerHTML = `<div class="empty-state">${t('emptyList')}</div>`;
@@ -1432,6 +1488,20 @@
         routeDisplayHtml = "Nessuna rotta attiva";
       }
 
+      let actionBarHtml = '';
+      if (canSkipCurrent || skippedTargetNodes.length > 0) {
+        actionBarHtml = `<div class="run-action-bar">`;
+        if (canSkipCurrent) {
+          actionBarHtml += `<button class="btn btn-yellow btn-sm" onclick="skipCurrentAisle('${market.id}', '${currentTargetId}')">⏭ ${escapeHtml(t('skipAisleBtn'))}: ${escapeHtml(getMarketNodeLabel(market.id, currentTargetId))}</button>`;
+        } else {
+          actionBarHtml += `<span></span>`;
+        }
+        if (skippedTargetNodes.length > 0) {
+          actionBarHtml += `<button class="btn btn-sm" onclick="resetSkippedAisles('${market.id}')">${escapeHtml(t('resetSkippedBtn'))} (${skippedTargetNodes.length})</button>`;
+        }
+        actionBarHtml += `</div>`;
+      }
+
       let html = `
         <div class="route-direction-box">
           <div>
@@ -1440,7 +1510,7 @@
           </div>
           <div style="font-size:20px;">🧭</div>
         </div>
-
+        ${actionBarHtml}
         <div class="item-list">
       `;
 
@@ -1451,16 +1521,20 @@
           return art && art.locations && art.locations[market.id] === nodeId;
         });
         const isCurrent = nodeId === currentTargetId;
+        const isSkipped = skippedSet.has(nodeId);
+        const cardClass = isCurrent ? 'current-aisle' : (isSkipped ? 'skipped-aisle' : '');
+        const metaPrefix = isCurrent ? '★ ' : (isSkipped ? `[${t('skippedBadge')}] ` : '');
+        const metaColor = isSkipped ? 'color:var(--yellow);' : '';
 
         nodeItems.forEach(item => {
           const art = state.articles.find(a => a.id === item.articleId);
           const name = art ? art.name : item.name;
           const qtyBadge = item.qty ? ` <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span>` : '';
           html += `
-            <div class="item-card ${isCurrent ? 'current-aisle' : ''}" onclick="toggleSpesaItem('${item.id}', 'run')">
+            <div class="item-card ${cardClass}" onclick="toggleSpesaItem('${item.id}', 'run')">
               <div class="item-info">
                 <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
-                <span class="item-meta">${isCurrent ? '★ ' : ''}${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
+                <span class="item-meta" style="${metaColor}">${metaPrefix}${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
               </div>
               <div class="check-box"></div>
             </div>
@@ -1514,6 +1588,7 @@
         delete s.checkedAt;
       });
       state.routeProgressByMarket = {};
+      state.skippedNodesByMarket = {};
       saveState();
     }
 
@@ -1560,12 +1635,23 @@
       }
 
       const catalogEl = document.getElementById('catalog-articles-container');
+      const catalogSearchInput = document.getElementById('catalog-list-search-input');
+      const query = catalogSearchInput ? catalogSearchInput.value.trim().toLowerCase() : '';
+
       if (state.articles.length === 0) {
         catalogEl.innerHTML = `<div class="empty-state">${t('emptyCat')}</div>`;
         return;
       }
 
-      const sortedArts = [...state.articles].sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
+      const sortedArts = [...state.articles]
+        .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }))
+        .filter(art => !query || art.name.toLowerCase().includes(query));
+
+      if (sortedArts.length === 0) {
+        catalogEl.innerHTML = `<div class="empty-state">${t('itemNotFound')}</div>`;
+        return;
+      }
+
       catalogEl.innerHTML = sortedArts.map(art => `
         <div class="catalog-item-card" onclick="openArticleModal('${art.id}')">
           <span style="font-weight:700; color:var(--cyan); font-size:14px;">${escapeHtml(art.name)}</span>
@@ -1668,7 +1754,6 @@
         item.articleId = article.id;
         item.name = article.name;
 
-        // Update current route progress so the navigator now knows we are at this aisle
         const route = computeMarketRoute(marketId);
         const path = bfsShortestPathWithNoBacktrack(
           route.originNodeId, nodeId, route.previousNodeId, getMarketAdjacency(market)
@@ -1932,6 +2017,7 @@
       if (!art) return;
 
       document.getElementById('article-modal-title').textContent = t('artModalTitle');
+      document.getElementById('art-modal-lbl-locs').textContent = t('artModalLocsLbl');
       document.getElementById('edit-article-name-input').value = art.name;
 
       const bodyEl = document.getElementById('article-modal-body');
@@ -1940,20 +2026,59 @@
       } else {
         bodyEl.innerHTML = state.markets.map(m => {
           const currentLocId = art.locations && art.locations[m.id] ? art.locations[m.id] : '';
-          const node = currentLocId ? m.nodes.find(n => n.id === currentLocId) : null;
-          const locLabel = node ? `${node.name}${node.desc ? ' (' + node.desc + ')' : ''}` : t('unassignedOpt');
-          const locColor = node ? 'var(--green)' : 'var(--text-muted)';
-          
+          const hasValidCurrent = Boolean(currentLocId && m.nodes.some(n => n.id === currentLocId));
+          const selectColor = hasValidCurrent ? 'var(--green)' : 'var(--text-muted)';
+
+          const optionsHtml = [
+            `<option value="">— ${escapeHtml(t('unassignedOpt'))} —</option>`,
+            ...m.nodes.map(n => {
+              const selectedAttr = (currentLocId === n.id) ? 'selected' : '';
+              const descSuffix = n.desc ? ` (${n.desc})` : '';
+              return `<option value="${escapeHtml(n.id)}" ${selectedAttr}>${escapeHtml(n.name + descSuffix)}</option>`;
+            })
+          ].join('');
+
           return `
-            <div style="background:var(--bg-card); padding:10px; border:1px solid var(--border-dim); display:flex; flex-direction:column; gap:4px;">
+            <div style="background:var(--bg-card); padding:10px; border:1px solid var(--border-dim); display:flex; flex-direction:column; gap:6px;">
               <span style="font-size:11px; color:var(--cyan); font-weight:700;">${escapeHtml(formatMarketDisplay(m))}</span>
-              <span style="font-size:12px; color:${locColor}; font-weight:600;">➔ ${escapeHtml(locLabel)}</span>
+              <select style="color:${selectColor}; font-weight:600; padding:8px 10px; font-size:12px;" onchange="reassignArticleMarketLocation('${art.id}', '${m.id}', this.value)">
+                ${optionsHtml}
+              </select>
             </div>
           `;
         }).join('');
       }
 
       document.getElementById('article-modal').classList.add('active');
+    }
+
+    function reassignArticleMarketLocation(articleId, marketId, newNodeId) {
+      const art = state.articles.find(a => a.id === articleId);
+      const market = state.markets.find(m => m.id === marketId);
+      if (!art || !market) return;
+
+      if (!art.locations) art.locations = {};
+      const previousNodeId = art.locations[marketId];
+
+      if (newNodeId && market.nodes.some(n => n.id === newNodeId)) {
+        art.locations[marketId] = newNodeId;
+      } else {
+        delete art.locations[marketId];
+      }
+
+      if (previousNodeId && previousNodeId !== newNodeId && state.skippedNodesByMarket && Array.isArray(state.skippedNodesByMarket[marketId])) {
+        const stillNeededInPrevNode = state.spesaList.some(item => {
+          if (item.checked || !item.articleId) return false;
+          const otherArt = state.articles.find(a => a.id === item.articleId);
+          return otherArt && otherArt.locations && otherArt.locations[marketId] === previousNodeId;
+        });
+        if (!stillNeededInPrevNode) {
+          state.skippedNodesByMarket[marketId] = state.skippedNodesByMarket[marketId].filter(id => id !== previousNodeId);
+        }
+      }
+
+      saveState();
+      openArticleModal(art.id);
     }
 
     function saveArticleNameEdit() {
@@ -2024,7 +2149,6 @@
       item.checkedAt = item.checked ? Date.now() : 0;
       saveState();
 
-      // Prompt user where they found the product if checked in RUN view and not assigned in active supermarket
       if (wasUnchecked && sourceView === 'run' && market && market.nodes.length > 0 && !hasValidLocation) {
         openQuickLearnModal(item.id, market.id);
       }
@@ -2550,6 +2674,7 @@
               activeRunMarketId: imported.activeRunMarketId || (imported.markets[0] ? imported.markets[0].id : null),
               activeEditorMarketId: null,
               routeProgressByMarket: imported.routeProgressByMarket || {},
+              skippedNodesByMarket: imported.skippedNodesByMarket || {},
               language: imported.language || state.language || 'it'
             };
             saveState();
@@ -2589,7 +2714,6 @@
       const filename = `krillcart_market_${safeName}.json`;
       const jsonStr = JSON.stringify(payload, null, 2);
 
-      // Try Web Share API with file attachment first (great on mobile/WhatsApp/Telegram)
       if (navigator.share && navigator.canShare) {
         try {
           const file = new File([jsonStr], filename, { type: 'application/json' });
@@ -2606,7 +2730,6 @@
         }
       }
 
-      // Fallback: standard reliable file download
       downloadJSONFile(payload, filename);
     }
 
@@ -2713,6 +2836,7 @@
       state.articles.forEach(art => {
         if (art.locations) delete art.locations[marketId];
       });
+      if (state.skippedNodesByMarket) delete state.skippedNodesByMarket[marketId];
       if (state.activeRunMarketId === marketId) {
         state.activeRunMarketId = state.markets.length > 0 ? state.markets[0].id : null;
       }
@@ -2759,6 +2883,9 @@
       market.edges = market.edges.filter(([a, b]) => a !== nodeId && b !== nodeId);
       if (Array.isArray(market.preferredSequence)) {
         market.preferredSequence = market.preferredSequence.filter(id => id !== nodeId);
+      }
+      if (state.skippedNodesByMarket && Array.isArray(state.skippedNodesByMarket[marketId])) {
+        state.skippedNodesByMarket[marketId] = state.skippedNodesByMarket[marketId].filter(id => id !== nodeId);
       }
       state.articles.forEach(art => {
         if (art.locations && art.locations[marketId] === nodeId) {
