@@ -237,8 +237,43 @@
       justify-content: space-between;
       gap: 12px;
     }
+    .route-direction-box.compact {
+      padding: 12px 14px;
+      background: var(--bg-panel);
+      border-width: 1px;
+    }
     .route-dir-title { font-size: 9px; color: var(--cyan); margin-bottom: 6px; }
     .route-dir-path { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.5; word-break: break-word; }
+    .route-compact-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.4;
+    }
+    .route-white-arrow {
+      color: #ffffff;
+      font-size: 16px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .route-toggle-btn {
+      background: var(--bg-deep);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .route-toggle-btn:hover {
+      background: var(--bg-card);
+    }
 
     .run-action-bar {
       display: flex;
@@ -789,6 +824,8 @@
         newRun: "NUOVA SPESA",
         nextStop: "PROSSIMA TAPPA",
         routeDirLabel: "PERCORSO CONSIGLIATO:",
+        hideRouteBtn: "Nascondi",
+        showRouteBtn: "Mostra percorso",
         skipAisleBtn: "SALTA CORSIA",
         resetSkippedBtn: "RIPRISTINA SALTATE",
         skippedBadge: "SALTATA",
@@ -896,6 +933,8 @@
         newRun: "NEW SHOPPING",
         nextStop: "NEXT STOP",
         routeDirLabel: "RECOMMENDED ROUTE:",
+        hideRouteBtn: "Hide",
+        showRouteBtn: "Show route",
         skipAisleBtn: "SKIP AISLE",
         resetSkippedBtn: "RESET SKIPPED",
         skippedBadge: "SKIPPED",
@@ -964,6 +1003,7 @@
       activeEditorMarketId: null,
       routeProgressByMarket: {},
       skippedNodesByMarket: {},
+      compactRouteBanner: false,
       language: 'it'
     };
 
@@ -998,6 +1038,7 @@
             activeEditorMarketId: null,
             routeProgressByMarket: parsed.routeProgressByMarket || {},
             skippedNodesByMarket: parsed.skippedNodesByMarket || {},
+            compactRouteBanner: Boolean(parsed.compactRouteBanner),
             language: parsed.language || 'it'
           };
         }
@@ -1390,6 +1431,11 @@
       saveState();
     }
 
+    function toggleCompactRouteBanner() {
+      state.compactRouteBanner = !state.compactRouteBanner;
+      saveState();
+    }
+
     // ==========================================
     // 3. UI RENDERING
     // ==========================================
@@ -1451,14 +1497,28 @@
       if (uncheckedSpesa.length === 0) {
         const endNode = market.nodes.find(n => n.fixed === 'end');
         const endName = endNode ? endNode.name : 'Casse';
-        container.innerHTML = `
-          <div class="route-direction-box" style="border-color: var(--green);">
-            <div>
-              <div class="route-dir-title pixel-font" style="color:var(--green);">DESTINAZIONE FINALE:</div>
-              <div class="route-dir-path">Vai alle <span style="color:var(--green);">${escapeHtml(endName)}</span></div>
+        const isCompact = Boolean(state.compactRouteBanner);
+        const endBoxHtml = isCompact
+          ? `
+            <div class="route-direction-box compact" style="border-color: var(--green);">
+              <div class="route-compact-line">
+                <span class="route-white-arrow">➔</span>
+                <span style="color:var(--green);">${escapeHtml(endName)}</span>
+              </div>
+              <button class="route-toggle-btn" onclick="toggleCompactRouteBanner()" title="${escapeHtml(t('showRouteBtn'))}">${escapeHtml(t('showRouteBtn'))}</button>
             </div>
-            <div style="font-size:22px;">🏁</div>
-          </div>
+          `
+          : `
+            <div class="route-direction-box" style="border-color: var(--green);">
+              <div>
+                <div class="route-dir-title pixel-font" style="color:var(--green);">DESTINAZIONE FINALE:</div>
+                <div class="route-dir-path">Vai alle <span style="color:var(--green);">${escapeHtml(endName)}</span></div>
+              </div>
+              <button class="route-toggle-btn" onclick="toggleCompactRouteBanner()" title="${escapeHtml(t('hideRouteBtn'))}">✕</button>
+            </div>
+          `;
+        container.innerHTML = `
+          ${endBoxHtml}
           <div class="arcade-box highlight-cyan" style="text-align:center; padding:24px;">
             <div class="pixel-font" style="color:var(--green); font-size:12px; margin-bottom:10px;">${t('missionDone')}</div>
             <div style="font-size:12px; color:var(--text-main); margin-bottom:16px;">${t('missionDoneSub')}</div>
@@ -1488,6 +1548,28 @@
         routeDisplayHtml = "Nessuna rotta attiva";
       }
 
+      const isCompact = Boolean(state.compactRouteBanner);
+      const nextDestLabel = currentTargetId ? getMarketNodeLabel(market.id, currentTargetId) : "Nessuna rotta attiva";
+      const routeBannerHtml = isCompact
+        ? `
+          <div class="route-direction-box compact">
+            <div class="route-compact-line">
+              <span class="route-white-arrow">➔</span>
+              <span style="color:var(--cyan);">${escapeHtml(nextDestLabel)}</span>
+            </div>
+            <button class="route-toggle-btn" onclick="toggleCompactRouteBanner()" title="${escapeHtml(t('showRouteBtn'))}">${escapeHtml(t('showRouteBtn'))}</button>
+          </div>
+        `
+        : `
+          <div class="route-direction-box">
+            <div>
+              <div class="route-dir-title pixel-font">${t('routeDirLabel')}</div>
+              <div class="route-dir-path">${routeDisplayHtml}</div>
+            </div>
+            <button class="route-toggle-btn" onclick="toggleCompactRouteBanner()" title="${escapeHtml(t('hideRouteBtn'))}">✕</button>
+          </div>
+        `;
+
       let actionBarHtml = '';
       if (canSkipCurrent || skippedTargetNodes.length > 0) {
         actionBarHtml = `<div class="run-action-bar">`;
@@ -1503,13 +1585,7 @@
       }
 
       let html = `
-        <div class="route-direction-box">
-          <div>
-            <div class="route-dir-title pixel-font">${t('routeDirLabel')}</div>
-            <div class="route-dir-path">${routeDisplayHtml}</div>
-          </div>
-          <div style="font-size:20px;">🧭</div>
-        </div>
+        ${routeBannerHtml}
         ${actionBarHtml}
         <div class="item-list">
       `;
@@ -2675,6 +2751,7 @@
               activeEditorMarketId: null,
               routeProgressByMarket: imported.routeProgressByMarket || {},
               skippedNodesByMarket: imported.skippedNodesByMarket || {},
+              compactRouteBanner: Boolean(imported.compactRouteBanner),
               language: imported.language || state.language || 'it'
             };
             saveState();
