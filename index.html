@@ -1436,9 +1436,9 @@
       saveState();
     }
 
-    // ==========================================
+    // =========================================================
     // 3. UI RENDERING
-    // ==========================================
+    // =========================================================
     function renderAll() {
       updateLanguageUI();
       renderRunView();
@@ -1522,7 +1522,7 @@
           <div class="arcade-box highlight-cyan" style="text-align:center; padding:24px;">
             <div class="pixel-font" style="color:var(--green); font-size:12px; margin-bottom:10px;">${t('missionDone')}</div>
             <div style="font-size:12px; color:var(--text-main); margin-bottom:16px;">${t('missionDoneSub')}</div>
-            <button class="btn btn-green" onclick="resetAllChecks()">${t('newRun')}</button>
+            <button class="btn btn-green" onclick="startFreshShoppingList()">${t('newRun')}</button>
           </div>
         `;
         return;
@@ -1658,14 +1658,24 @@
       container.innerHTML = html;
     }
 
-    function resetAllChecks() {
-      state.spesaList.forEach(s => {
-        s.checked = false;
-        delete s.checkedAt;
-      });
+    function startFreshShoppingList() {
+      state.spesaList = [];
       state.routeProgressByMarket = {};
       state.skippedNodesByMarket = {};
       saveState();
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === 'list');
+      });
+      document.querySelectorAll('.view').forEach(v => {
+        v.classList.toggle('active', v.id === 'view-list');
+      });
+      switchListSub('spesa');
+
+      const nameInput = document.getElementById('spesa-item-name-input');
+      if (nameInput) {
+        setTimeout(() => nameInput.focus(), 50);
+      }
     }
 
     function switchListSub(subName) {
