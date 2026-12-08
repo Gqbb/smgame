@@ -158,6 +158,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       text-transform: uppercase;
     }
 
@@ -189,7 +191,8 @@
     .btn-pink { border-color: var(--pink); color: var(--pink); }
     .btn-green { border-color: var(--green); color: var(--green); }
     .btn-cyan { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 10px var(--cyan-glow); }
-    .btn-sm { padding: 8px 12px; font-size: 8px; }
+    .btn-yellow { border-color: var(--yellow); color: var(--yellow); }
+    .btn-sm { padding: 8px 10px; font-size: 8px; }
 
     .pixel-back-btn {
       background: var(--bg-card);
@@ -283,6 +286,7 @@
       align-items: flex-start;
       gap: 8px;
       margin-bottom: 2px;
+      flex-wrap: wrap;
     }
     .node-title, .market-title { font-weight: 700; color: var(--cyan); font-size: 13px; }
     .market-city-tag { font-size: 11px; color: var(--yellow); margin-top: 3px; }
@@ -382,6 +386,7 @@
       color: var(--cyan);
       margin-bottom: 16px;
       text-transform: uppercase;
+      line-height: 1.5;
     }
     .modal-checklist {
       display: flex;
@@ -521,6 +526,8 @@
         <div class="arcade-box">
           <div class="section-label pixel-font">
             <span id="lbl-reg-markets">SUPERMERCATI REGISTRATI</span>
+            <button class="btn btn-green btn-sm" id="btn-import-market" onclick="document.getElementById('import-market-input').click()">IMPORTA SUPERMERCATO</button>
+            <input type="file" id="import-market-input" accept=".json,application/json" style="display:none" onchange="importMarketJSON(event)" />
           </div>
           <div id="market-cards-list"></div>
         </div>
@@ -533,7 +540,23 @@
     </section>
   </main>
 
-  <!-- BATCH ASSIGN MODAL -->
+  <!-- QUICK LEARN PRODUCT LOCATION MODAL (WHEN CHECKING FREE ITEM IN RUN) -->
+  <div class="modal-overlay" id="quick-learn-modal">
+    <div class="modal-box" style="border-color: var(--yellow); box-shadow: 0 0 25px rgba(250, 204, 21, 0.35);">
+      <div class="modal-title pixel-font" style="color:var(--yellow);" id="quick-learn-title">DOVE HAI TROVATO QUESTO PRODOTTO?</div>
+      <div style="margin-bottom: 12px; padding: 10px; background: var(--bg-deep); border: 1px solid var(--border-dim);">
+        <div style="font-weight:700; color:var(--cyan); font-size:14px;" id="quick-learn-item-name"></div>
+        <div style="font-size:11px; color:var(--yellow); margin-top:4px;" id="quick-learn-market-name"></div>
+      </div>
+      <div style="font-size:10px; color:var(--text-muted); margin-bottom:10px;" id="quick-learn-hint">
+        Seleziona la corsia o il reparto per salvarlo in automatico nel catalogo:
+      </div>
+      <div class="modal-checklist" id="quick-learn-nodes-list" style="max-height:240px;"></div>
+      <button class="btn btn-pink" style="width:100%;" onclick="closeQuickLearnModal()" id="quick-learn-btn-skip">SALTA</button>
+    </div>
+  </div>
+
+  <!-- BATCH ASSIGN MODAL (INSTANT SAVE, ONLY CLOSE BUTTON) -->
   <div class="modal-overlay" id="batch-assign-modal">
     <div class="modal-box">
       <div class="modal-title pixel-font" id="batch-title">ASSEGNAZIONE CORSIE</div>
@@ -561,9 +584,8 @@
       <div style="font-size:9px; color:var(--yellow); margin-top:6px; margin-bottom:4px;" class="pixel-font" id="batch-lbl-assigned">GIÀ IN QUESTA CORSIA:</div>
       <div class="modal-checklist" id="batch-assigned-checklist" style="border-color:var(--border-dim);"></div>
 
-      <div style="display:flex; gap:8px; margin-top:12px;">
-        <button class="btn btn-pink" style="flex:1;" onclick="closeBatchAssignModal()" id="batch-btn-close">CHIUDI</button>
-        <button class="btn btn-green" style="flex:1;" onclick="confirmBatchAssign()" id="batch-btn-save">SALVA</button>
+      <div style="margin-top:12px;">
+        <button class="btn btn-pink" style="width:100%;" onclick="closeBatchAssignModal()" id="batch-btn-close">CHIUDI</button>
       </div>
     </div>
   </div>
@@ -686,7 +708,7 @@
           <div style="display:flex; gap:8px; margin-bottom:8px;">
             <button class="btn btn-green" style="flex:1; font-size:8px; padding:10px;" onclick="exportJSON()" id="btn-export">ESPORTA</button>
             <button class="btn btn-pink" style="flex:1; font-size:8px; padding:10px;" onclick="document.getElementById('import-file-input').click()" id="btn-import">IMPORTA</button>
-            <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="importJSON(event)" />
+            <input type="file" id="import-file-input" accept=".json,application/json" style="display:none" onchange="importJSON(event)" />
           </div>
           <div style="font-size:9px; color:var(--text-muted);" id="set-backup-hint">Esporta tutto il catalogo, supermercati e lista in un file o ripristinalo.</div>
         </div>
@@ -727,6 +749,8 @@
         marketNamePlaceholder: "Nome",
         marketCityPlaceholder: "Città / Luogo",
         regMarkets: "SUPERMERCATI REGISTRATI",
+        importMarketBtn: "IMPORTA SUPERMERCATO",
+        shareMarketBtn: "CONDIVIDI",
         backMarketList: "◄ TORNA ALLA LISTA",
         batchAssignBtn: "+ ASSEGNAZIONE CORSIE",
         batchTitle: "ASSEGNAZIONE CORSIE",
@@ -755,7 +779,7 @@
         unassignedWarn: "⚠ Articolo non associato ad alcun reparto in questo supermercato",
         emptyList: "La lista della spesa è vuota. Aggiungi articoli sopra.",
         emptyCat: "Nessun articolo nel catalogo. Creane uno sopra.",
-        emptyMarkets: "Nessun supermercato configurato.<br><br>Crea il tuo primo supermercato sopra.",
+        emptyMarkets: "Nessun supermercato configurato.<br><br>Crea il tuo primo supermercato sopra oppure importane uno.",
         noRooms: "Nessun reparto in questo supermercato.",
         isolatedNode: "Nodo isolato (nessun collegamento)",
         linksBtn: "+ COLLEGAMENTI",
@@ -795,9 +819,15 @@
         noUnassigned: "Nessun articolo non assegnato.",
         noAssignedInNode: "Nessun articolo in questa corsia.",
         itemNotFound: "Nessun articolo trovato",
-        backupImportSuccess: "Backup importato con successo!",
+        backupImportSuccess: "Backup completo importato con successo!",
         backupImportInvalid: "File JSON non valido.",
-        backupImportError: "Errore nella lettura del file JSON."
+        backupImportError: "Errore nella lettura del file JSON.",
+        marketImportSuccess: "Supermercato importato con successo nella tua lista!",
+        marketImportInvalid: "Il file selezionato non contiene la struttura valida di un supermercato.",
+        marketShareTitle: "Struttura Supermercato Krillcart",
+        quickLearnTitle: "DOVE HAI TROVATO QUESTO PRODOTTO?",
+        quickLearnHint: "Seleziona la corsia o il reparto per salvarlo in automatico nel catalogo:",
+        quickLearnSkip: "SALTA"
       },
       en: {
         subtitle: "Multi-Market Graph Navigator",
@@ -823,6 +853,8 @@
         marketNamePlaceholder: "Name",
         marketCityPlaceholder: "City / Location",
         regMarkets: "REGISTERED SUPERMARKETS",
+        importMarketBtn: "IMPORT SUPERMARKET",
+        shareMarketBtn: "SHARE",
         backMarketList: "◄ BACK TO LIST",
         batchAssignBtn: "+ BATCH ASSIGN AISLES",
         batchTitle: "BATCH ASSIGN AISLES",
@@ -851,7 +883,7 @@
         unassignedWarn: "⚠ Item not assigned to any aisle in this supermarket",
         emptyList: "Shopping list is empty. Add items above.",
         emptyCat: "No items in catalog. Create one above.",
-        emptyMarkets: "No supermarket configured.<br><br>Create your first supermarket above.",
+        emptyMarkets: "No supermarket configured.<br><br>Create your first supermarket above or import one.",
         noRooms: "No aisles in this supermarket.",
         isolatedNode: "Isolated node (no links)",
         linksBtn: "+ LINKS",
@@ -891,9 +923,15 @@
         noUnassigned: "No unassigned items.",
         noAssignedInNode: "No items in this aisle.",
         itemNotFound: "No items found",
-        backupImportSuccess: "Backup successfully imported!",
+        backupImportSuccess: "Full backup successfully imported!",
         backupImportInvalid: "Invalid JSON file.",
-        backupImportError: "Error reading JSON file."
+        backupImportError: "Error reading JSON file.",
+        marketImportSuccess: "Supermarket successfully imported into your list!",
+        marketImportInvalid: "The selected file does not contain a valid supermarket structure.",
+        marketShareTitle: "Krillcart Supermarket Structure",
+        quickLearnTitle: "WHERE DID YOU FIND THIS PRODUCT?",
+        quickLearnHint: "Select the aisle or section to save it automatically to your catalog:",
+        quickLearnSkip: "SKIP"
       }
     };
 
@@ -913,6 +951,7 @@
     let currentModalContext = { marketId: null, sourceNodeId: null };
     let currentEditingNodeContext = { marketId: null, nodeId: null };
     let currentEditingArticleId = null;
+    let quickLearnContext = { spesaId: null, marketId: null };
     let catalogPickerCounts = {};
 
     let batchSelectedMarketId = null;
@@ -927,9 +966,14 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
-            markets: (parsed.markets || []).map(m => ({ ...m, preferredSequence: m.preferredSequence || [] })),
-            articles: parsed.articles || [],
-            spesaList: parsed.spesaList || [],
+            markets: (parsed.markets || []).map(m => ({
+              ...m,
+              nodes: Array.isArray(m.nodes) ? m.nodes : [],
+              edges: Array.isArray(m.edges) ? m.edges : [],
+              preferredSequence: Array.isArray(m.preferredSequence) ? m.preferredSequence : []
+            })),
+            articles: Array.isArray(parsed.articles) ? parsed.articles : [],
+            spesaList: Array.isArray(parsed.spesaList) ? parsed.spesaList : [],
             activeRunMarketId: parsed.activeRunMarketId || null,
             activeEditorMarketId: null,
             routeProgressByMarket: parsed.routeProgressByMarket || {},
@@ -976,6 +1020,7 @@
       document.getElementById('market-name-input').placeholder = t('marketNamePlaceholder');
       document.getElementById('market-city-input').placeholder = t('marketCityPlaceholder');
       document.getElementById('lbl-reg-markets').textContent = t('regMarkets');
+      document.getElementById('btn-import-market').textContent = t('importMarketBtn');
       document.getElementById('btn-back-market-list').textContent = t('backMarketList');
       document.getElementById('btn-batch-assign').textContent = t('batchAssignBtn');
       document.getElementById('batch-title').textContent = t('batchTitle');
@@ -984,7 +1029,9 @@
       document.getElementById('batch-lbl-unassigned').textContent = t('batchUnassigned');
       document.getElementById('batch-lbl-assigned').textContent = t('batchAssigned');
       document.getElementById('batch-btn-close').textContent = t('modalClose');
-      document.getElementById('batch-btn-save').textContent = t('modalSave');
+      document.getElementById('quick-learn-title').textContent = t('quickLearnTitle');
+      document.getElementById('quick-learn-hint').textContent = t('quickLearnHint');
+      document.getElementById('quick-learn-btn-skip').textContent = t('quickLearnSkip');
       document.getElementById('edit-node-title').textContent = t('editNodeTitle');
       document.getElementById('edit-node-lbl-name').textContent = t('editNodeName');
       document.getElementById('edit-node-lbl-desc').textContent = t('editNodeDesc');
@@ -1410,7 +1457,7 @@
           const name = art ? art.name : item.name;
           const qtyBadge = item.qty ? ` <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span>` : '';
           html += `
-            <div class="item-card ${isCurrent ? 'current-aisle' : ''}" onclick="toggleSpesaItem('${item.id}')">
+            <div class="item-card ${isCurrent ? 'current-aisle' : ''}" onclick="toggleSpesaItem('${item.id}', 'run')">
               <div class="item-info">
                 <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
                 <span class="item-meta">${isCurrent ? '★ ' : ''}${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
@@ -1431,7 +1478,7 @@
         const name = item.articleId ? (state.articles.find(a => a.id === item.articleId)?.name || item.name) : item.name;
         const qtyBadge = item.qty ? ` <span style="font-size:12px; color:var(--yellow);">(${escapeHtml(item.qty)})</span>` : '';
         html += `
-          <div class="item-card" onclick="toggleSpesaItem('${item.id}')" style="border-left: 4px solid var(--yellow);">
+          <div class="item-card" onclick="toggleSpesaItem('${item.id}', 'run')" style="border-left: 4px solid var(--yellow);">
             <div class="item-info">
               <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
               <span class="item-meta" style="color:var(--yellow);">${t('unassignedWarn')}</span>
@@ -1447,7 +1494,7 @@
         const nodeId = art && art.locations ? art.locations[market.id] : null;
         const qtyBadge = item.qty ? ` (${escapeHtml(item.qty)})` : '';
         html += `
-          <div class="item-card checked" onclick="toggleSpesaItem('${item.id}')">
+          <div class="item-card checked" onclick="toggleSpesaItem('${item.id}', 'run')">
             <div class="item-info">
               <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
               <span class="item-meta">${escapeHtml(getMarketNodeLabel(market.id, nodeId))}</span>
@@ -1502,7 +1549,7 @@
 
           return `
             <div class="item-card ${item.checked ? 'checked' : ''}">
-              <div class="item-info" onclick="toggleSpesaItem('${item.id}')" style="flex:1;">
+              <div class="item-info" onclick="toggleSpesaItem('${item.id}', 'list')" style="flex:1;">
                 <span class="item-name">${escapeHtml(name)}${qtyBadge}</span>
                 <span class="item-meta">${meta}</span>
               </div>
@@ -1564,9 +1611,93 @@
       saveState();
     }
 
+    // ==========================================
+    // QUICK LEARN MODAL (FREE ITEM CHECKED IN RUN)
+    // ==========================================
+    function openQuickLearnModal(spesaId, marketId) {
+      const item = state.spesaList.find(s => s.id === spesaId);
+      const market = state.markets.find(m => m.id === marketId);
+      if (!item || !market || !Array.isArray(market.nodes) || market.nodes.length === 0) return;
+
+      quickLearnContext = { spesaId, marketId };
+
+      const art = item.articleId ? state.articles.find(a => a.id === item.articleId) : null;
+      const displayName = art ? art.name : item.name;
+
+      document.getElementById('quick-learn-item-name').textContent = displayName;
+      document.getElementById('quick-learn-market-name').textContent = `📍 ${formatMarketDisplay(market)}`;
+
+      const listEl = document.getElementById('quick-learn-nodes-list');
+      listEl.innerHTML = market.nodes.map(n => `
+        <div class="modal-picker-item" onclick="confirmQuickLearnLocation('${n.id}')">
+          <div>
+            <div style="font-weight:700; color:var(--cyan); font-size:13px;">${escapeHtml(n.name)}</div>
+            ${n.desc ? `<div style="font-size:10px; color:var(--yellow);">Cartello: ${escapeHtml(n.desc)}</div>` : ''}
+          </div>
+          <span style="color:var(--green); font-size:12px;">➔</span>
+        </div>
+      `).join('');
+
+      document.getElementById('quick-learn-modal').classList.add('active');
+    }
+
+    function confirmQuickLearnLocation(nodeId) {
+      const { spesaId, marketId } = quickLearnContext;
+      const item = state.spesaList.find(s => s.id === spesaId);
+      const market = state.markets.find(m => m.id === marketId);
+
+      if (item && market && market.nodes.some(n => n.id === nodeId)) {
+        let article = item.articleId ? state.articles.find(a => a.id === item.articleId) : null;
+
+        if (!article) {
+          const normalizedName = item.name.trim().toLowerCase();
+          article = state.articles.find(a => a.name.trim().toLowerCase() === normalizedName);
+        }
+
+        if (!article) {
+          article = {
+            id: 'art_' + Date.now(),
+            name: item.name.trim(),
+            locations: {}
+          };
+          state.articles.push(article);
+        }
+
+        if (!article.locations) article.locations = {};
+        article.locations[marketId] = nodeId;
+        item.articleId = article.id;
+        item.name = article.name;
+
+        // Update current route progress so the navigator now knows we are at this aisle
+        const route = computeMarketRoute(marketId);
+        const path = bfsShortestPathWithNoBacktrack(
+          route.originNodeId, nodeId, route.previousNodeId, getMarketAdjacency(market)
+        );
+        if (!state.routeProgressByMarket) state.routeProgressByMarket = {};
+        const existing = state.routeProgressByMarket[marketId];
+        state.routeProgressByMarket[marketId] = {
+          currentNodeId: nodeId,
+          previousNodeId: (path && path.length > 1)
+            ? path[path.length - 2]
+            : (existing?.currentNodeId === nodeId ? (existing.previousNodeId ?? null) : (route.previousNodeId ?? null))
+        };
+      }
+
+      closeQuickLearnModal();
+      saveState();
+    }
+
+    function closeQuickLearnModal() {
+      document.getElementById('quick-learn-modal').classList.remove('active');
+      quickLearnContext = { spesaId: null, marketId: null };
+    }
+
+    // ==========================================
+    // INSTANT BATCH ASSIGN MODAL
+    // ==========================================
     function openBatchAssignModal() {
       if (state.markets.length === 0) {
-        alert(t('emptyMarkets'));
+        alert(t('emptyMarkets').replace(/<br\s*\/?>/gi, ' '));
         return;
       }
 
@@ -1589,6 +1720,16 @@
 
     function closeBatchAssignModal() {
       document.getElementById('batch-assign-modal').classList.remove('active');
+    }
+
+    function toggleBatchArticleAssign(articleId) {
+      if (!batchSelectedMarketId || !batchSelectedNodeId) return;
+      const art = state.articles.find(a => a.id === articleId);
+      if (!art) return;
+      if (!art.locations) art.locations = {};
+      art.locations[batchSelectedMarketId] = batchSelectedNodeId;
+      saveState();
+      updateBatchAssignUI();
     }
 
     function updateBatchAssignUI() {
@@ -1627,7 +1768,7 @@
         unassignedChecklistEl.innerHTML = unassignedArticles.map(art => `
           <label class="modal-check-item">
             <div style="font-weight:700; font-size:12px; color:var(--text-main);">${escapeHtml(art.name)}</div>
-            <input type="checkbox" value="${art.id}" data-batch-art="true" />
+            <input type="checkbox" onchange="toggleBatchArticleAssign('${art.id}')" />
           </label>
         `).join('');
       }
@@ -1640,7 +1781,7 @@
         assignedChecklistEl.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:8px;">${t('noAssignedInNode')}</div>`;
       } else {
         assignedChecklistEl.innerHTML = assignedArticles.map(art => `
-          <div class="modal-picker-item" style="padding:8px 10px;">
+          <div class="modal-picker-item" style="padding:8px 10px; cursor:default;">
             <span style="font-weight:700; font-size:12px; color:var(--cyan);">${escapeHtml(art.name)}</span>
             <button class="btn btn-pink btn-sm" style="font-size:7px; padding:4px 8px;" onclick="removeArticleLocationQuick('${art.id}', '${batchSelectedMarketId}')">${t('removeBtn')}</button>
           </div>
@@ -1706,27 +1847,6 @@
     function selectBatchNode(nodeId) {
       batchSelectedNodeId = nodeId;
       closePickerModal();
-      updateBatchAssignUI();
-    }
-
-    function confirmBatchAssign() {
-      if (!batchSelectedMarketId || !batchSelectedNodeId) return;
-
-      const checkboxes = document.querySelectorAll('input[data-batch-art="true"]:checked');
-      if (checkboxes.length === 0) {
-        return;
-      }
-
-      checkboxes.forEach(cb => {
-        const artId = cb.value;
-        const art = state.articles.find(a => a.id === artId);
-        if (art) {
-          if (!art.locations) art.locations = {};
-          art.locations[batchSelectedMarketId] = batchSelectedNodeId;
-        }
-      });
-
-      saveState();
       updateBatchAssignUI();
     }
 
@@ -1873,16 +1993,18 @@
       currentEditingArticleId = null;
     }
 
-    function toggleSpesaItem(id) {
+    function toggleSpesaItem(id, sourceView = 'run') {
       const item = state.spesaList.find(s => s.id === id);
       if (!item) return;
 
+      const wasUnchecked = !item.checked;
       const marketId = state.activeRunMarketId;
       const market = state.markets.find(m => m.id === marketId);
       const article = item.articleId ? state.articles.find(a => a.id === item.articleId) : null;
       const targetNodeId = article?.locations?.[marketId];
+      const hasValidLocation = Boolean(market && targetNodeId && market.nodes.some(n => n.id === targetNodeId));
 
-      if (!item.checked && market && targetNodeId && market.nodes.some(n => n.id === targetNodeId)) {
+      if (wasUnchecked && hasValidLocation) {
         const route = computeMarketRoute(marketId);
         const path = bfsShortestPathWithNoBacktrack(
           route.originNodeId, targetNodeId, route.previousNodeId, getMarketAdjacency(market)
@@ -1901,6 +2023,11 @@
       item.checked = !item.checked;
       item.checkedAt = item.checked ? Date.now() : 0;
       saveState();
+
+      // Prompt user where they found the product if checked in RUN view and not assigned in active supermarket
+      if (wasUnchecked && sourceView === 'run' && market && market.nodes.length > 0 && !hasValidLocation) {
+        openQuickLearnModal(item.id, market.id);
+      }
     }
 
     function deleteSpesaItem(id) {
@@ -2004,7 +2131,10 @@
             <div class="market-title" style="font-size:15px; color:var(--pink);">CONFIGURA: ${escapeHtml(market.name)}</div>
             ${market.city ? `<div class="market-city-tag">📍 ${escapeHtml(market.city)}</div>` : ''}
           </div>
-          <button class="btn btn-pink btn-sm" onclick="deleteMarket('${market.id}')">${escapeHtml(t('deleteBtn'))}</button>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-cyan btn-sm" onclick="shareMarketJSON('${market.id}')">${escapeHtml(t('shareMarketBtn'))}</button>
+            <button class="btn btn-pink btn-sm" onclick="deleteMarket('${market.id}')">${escapeHtml(t('deleteBtn'))}</button>
+          </div>
         </div>
 
         <div class="map-viewport" style="background:#060a12; border:1px solid var(--cyan); margin-bottom:16px; position:relative; overflow:hidden;">
@@ -2368,6 +2498,9 @@
       saveState();
     }
 
+    // ==========================================
+    // BACKUP & SHARING ENGINE (FIXED BLOB + MARKET SHARE)
+    // ==========================================
     function openSettingsModal() {
       document.getElementById('settings-modal').classList.add('active');
     }
@@ -2376,36 +2509,168 @@
       document.getElementById('settings-modal').classList.remove('active');
     }
 
+    function downloadJSONFile(dataObj, filename) {
+      const jsonStr = JSON.stringify(dataObj, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 250);
+    }
+
     function exportJSON() {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
-      const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", `krillcart_backup_${Date.now()}.json`);
-      document.body.appendChild(downloadAnchor);
-      downloadAnchor.click();
-      downloadAnchor.remove();
+      downloadJSONFile(state, `krillcart_backup_${Date.now()}.json`);
     }
 
     function importJSON(event) {
+      const inputEl = event.target;
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+
       const fileReader = new FileReader();
-      if (event.target.files[0]) {
-        fileReader.readAsText(event.target.files[0], "UTF-8");
-        fileReader.onload = (e) => {
-          try {
-            const imported = JSON.parse(e.target.result);
-            if (imported && Array.isArray(imported.markets) && Array.isArray(imported.articles)) {
-              state = imported;
-              saveState();
-              closeSettingsModal();
-              alert(t('backupImportSuccess'));
-            } else {
-              alert(t('backupImportInvalid'));
-            }
-          } catch (err) {
-            alert(t('backupImportError'));
+      fileReader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && Array.isArray(imported.markets) && Array.isArray(imported.articles)) {
+            state = {
+              markets: imported.markets.map(m => ({
+                ...m,
+                nodes: Array.isArray(m.nodes) ? m.nodes : [],
+                edges: Array.isArray(m.edges) ? m.edges : [],
+                preferredSequence: Array.isArray(m.preferredSequence) ? m.preferredSequence : []
+              })),
+              articles: imported.articles,
+              spesaList: Array.isArray(imported.spesaList) ? imported.spesaList : [],
+              activeRunMarketId: imported.activeRunMarketId || (imported.markets[0] ? imported.markets[0].id : null),
+              activeEditorMarketId: null,
+              routeProgressByMarket: imported.routeProgressByMarket || {},
+              language: imported.language || state.language || 'it'
+            };
+            saveState();
+            closeSettingsModal();
+            alert(t('backupImportSuccess'));
+          } else {
+            alert(t('backupImportInvalid'));
           }
-        };
+        } catch (err) {
+          console.error(err);
+          alert(t('backupImportError'));
+        } finally {
+          inputEl.value = '';
+        }
+      };
+      fileReader.readAsText(file, "UTF-8");
+    }
+
+    async function shareMarketJSON(marketId) {
+      const market = state.markets.find(m => m.id === marketId);
+      if (!market) return;
+
+      const payload = {
+        krillcartType: 'supermarket_layout',
+        version: 1,
+        exportedAt: Date.now(),
+        market: {
+          name: market.name,
+          city: market.city || '',
+          nodes: market.nodes || [],
+          edges: market.edges || [],
+          preferredSequence: market.preferredSequence || []
+        }
+      };
+
+      const safeName = market.name.toLowerCase().replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'supermercato';
+      const filename = `krillcart_market_${safeName}.json`;
+      const jsonStr = JSON.stringify(payload, null, 2);
+
+      // Try Web Share API with file attachment first (great on mobile/WhatsApp/Telegram)
+      if (navigator.share && navigator.canShare) {
+        try {
+          const file = new File([jsonStr], filename, { type: 'application/json' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: `${t('marketShareTitle')}: ${market.name}`,
+              text: `${market.name}${market.city ? ' (' + market.city + ')' : ''}`,
+              files: [file]
+            });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
       }
+
+      // Fallback: standard reliable file download
+      downloadJSONFile(payload, filename);
+    }
+
+    function importMarketJSON(event) {
+      const inputEl = event.target;
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+
+      const fileReader = new FileReader();
+      fileReader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const rawMarket = (parsed && parsed.krillcartType === 'supermarket_layout' && parsed.market)
+            ? parsed.market
+            : parsed;
+
+          if (!rawMarket || typeof rawMarket.name !== 'string' || !Array.isArray(rawMarket.nodes) || !Array.isArray(rawMarket.edges)) {
+            alert(t('marketImportInvalid'));
+            return;
+          }
+
+          const idMap = {};
+          const now = Date.now();
+          const clonedNodes = rawMarket.nodes.map((node, idx) => {
+            const newNodeId = `node_${now}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+            idMap[node.id] = newNodeId;
+            return {
+              ...node,
+              id: newNodeId
+            };
+          });
+
+          const clonedEdges = rawMarket.edges
+            .filter(([a, b]) => idMap[a] && idMap[b])
+            .map(([a, b]) => [idMap[a], idMap[b]]);
+
+          const clonedPreferred = Array.isArray(rawMarket.preferredSequence)
+            ? rawMarket.preferredSequence.filter(id => idMap[id]).map(id => idMap[id])
+            : [];
+
+          const newMarketId = `market_${now}_${Math.random().toString(36).slice(2, 6)}`;
+          const importedMarket = {
+            id: newMarketId,
+            name: rawMarket.name,
+            city: rawMarket.city || '',
+            nodes: clonedNodes,
+            edges: clonedEdges,
+            preferredSequence: clonedPreferred
+          };
+
+          state.markets.push(importedMarket);
+          if (!state.activeRunMarketId) {
+            state.activeRunMarketId = newMarketId;
+          }
+          saveState();
+          alert(t('marketImportSuccess'));
+        } catch (err) {
+          console.error(err);
+          alert(t('backupImportError'));
+        } finally {
+          inputEl.value = '';
+        }
+      };
+      fileReader.readAsText(file, "UTF-8");
     }
 
     function createNewMarket() {
